@@ -1,0 +1,10 @@
+&title=Arc and Echo
+&artist=Original Timing Study
+&first=1.500
+&des=Study
+&inote_5=
+(160){8}R:1^4[4:1]/L:8,L:7,R:1/L:6,L:7,L:8,L:7,R:2/L:6,R:3/L:5,
+R:4h[8:3]/L:5,L:6,L:7,L:8,R:3,L:7,R:2/L:6,,
+{16}R:1,R:2,R:3,R:4,L:5,L:6,L:7,L:8,R:1,R:2,R:3,,R:4/L:5,,R:3/L:6,,
+{8}R:2-4[4:1]/L:7-5[4:1],,R:2/L:7,,,,R:3b/L:6b,,
+E

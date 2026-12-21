@@ -1,15 +1,15 @@
 ---
 name: maimai-charting
 description: >-
-  为 maimai DX（舞萌 DX）研究参考谱、分析音乐结构、创作与修改 simai/maidata 谱面，并审查对轴、手顺、滑条启动和感应干扰。适用于舞萌自制谱、官谱/自制谱研究、休息与高潮设计、扫键转圈、滑星蹭 TAP、撞尾、多押及改启动等任务。按证据区分设计草稿、解析、预览与真人试玩，不把结构检查通过当成可玩性或定级认证。
+  为舞萌 DX（maimai）写谱、改谱、研究参考谱和审查 simai / maidata。按音乐设计休息、高潮、扫键和转圈，导出带手顺推演的可编辑谱面，排查滑星蹭 TAP、撞尾、飞手、多押及启动节奏问题。
 license: MIT
-compatibility: 可读取 UTF-8 文件的代理；可选 Python 3.9+ 运行无第三方依赖的结构快检。音频感知、播放器、解析器及试玩能力取决于运行环境。
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
   language: zh-CN
+  compatibility: "UTF-8 / Python 3.9+ for core scripts / optional local MaiMuriDX for geometry"
 ---
 
-# maimai DX 写谱助手 V2.2
+# maimai DX 写谱助手 V2.3
 
 把音乐与创作意图转化为可检查的谱面：先理解音乐和段落，再设计连续动作，最后按实际能力验证。目标是提升作品质量；本技能不是官方谱师、自动听音模型或官方定级器。
 
@@ -21,8 +21,9 @@ metadata:
 | 改局部 / 查蹭键与多押 | [手顺与判定](references/hand-and-judgement.md)、[语法速查](references/simai-syntax.md) | 保留上下文的时间表、风险与最小改法 |
 | 学习官谱 / 优秀自制谱 / 教程 | [参考谱研究](references/reference-study.md)、[设计案例与玩家体验](references/design-cases.md) | 带来源、证据层级、操作推断和迁移条件的研究卡 |
 | 输出 / 导入 / 格式问题 | [语法速查](references/simai-syntax.md)、[工具与证据](references/tools-and-sources.md) | UTF-8文件、快检和目标工具验证记录 |
+| 实作 / 验收 | [手顺草稿与时间轴](references/review-cli.md)、[短句实验](references/phrase-lab.md) | 可编辑谱、分手时间轴、出口复查与适用边界 |
 
-简单解释或单点修正只读取相关资料；不要求每次生成整套报告。沿用Ponytail适用的最小实现原则，优先复用已有解析器和编辑器。
+只读本次需要的材料。用户要求学习时只研究，要求小段时做完整短句，要求全曲时覆盖全曲。改谱保留原件和已认可的取音、风格与结构。
 
 ## 先确认手里的证据
 
@@ -34,7 +35,7 @@ metadata:
 - 参考资料尽量使用合法可访问的来源或用户材料；不批量抓取或再分发版权音频、完整商业谱面及游戏素材。
 - 常规可打谱优先可预期、可复核的动作；实验谱/宴谱明确定位，不能把个别例外当成通用惯例。
 
-## V2.2：从案例走向可验证的设计
+## 从案例走向可验证的设计
 
 区分作者直接说明、画面或谱面观察、玩家反馈和研究者推断；局部截图不能冒充完整观看。比较同歌不同难度时先对齐版本、音源和时间，注意采样范围。对动作方案记录入口、占手、释放、下一输入及多个合理手顺；同节奏 A/B 对照可隔离空间差异，但零警告、距离估算和模拟画面都不能代替真人手感。具体案例与限制见[设计案例与玩家体验](references/design-cases.md)。
 
@@ -51,7 +52,16 @@ metadata:
 
 ~~~bash
 python scripts/quick_lint.py path/to/maidata.txt
+python scripts/chart_review.py path/to/maidata.txt
 ~~~
+
+以上命令在技能根目录运行。写新谱可用[带左右手标注的示例](assets/phrase.draft.txt)先排动作，再按[工具说明](references/review-cli.md)导出普通 simai。单纯检查原谱时无需重写成草稿。查看报告中的结束余量、持续任务、同键间隔及前后接续。遇到不支持的记法，保留原文，改用匹配的解析器。仅在明确提供可信的本地 MaiMuriDX 源码时启用几何采样。
+
+## 把重音写成动作
+
+先选一句能解释的音乐关系。对照两次出现，标出重音落在敲击、起滑、经过、落星还是松手。一次长音可以由几个动作接力，前提是变化点有声音或演出依据。对发力段同时看上一句末两键、下一句头两键和恢复区。用[短句实验](references/phrase-lab.md)比较同一组拍点怎样形成不同的手感，再回到实际音源取舍。
+
+扫键跨小节时，原位重打也需松手。滑星用实际路径长度和移动时长比较曲内负担，另算离开尾部到下一输入的时间。检查两手同走、内圈 TOUCH、旧 HOLD 以及同点拍划。具体复核见[局部设计与试玩审查](references/chart-design.md)。
 
 ## 需要牢记的技术与动作区别
 

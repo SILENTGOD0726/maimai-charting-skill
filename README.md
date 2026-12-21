@@ -1,4 +1,4 @@
-# maimai-charting Agent Skill · V2.2
+# maimai-charting Agent Skill · V2.3
 
 **一个帮助AI研究参考谱、理解音乐结构、设计动作并检查谱面的舞萌DX写谱技能。**
 
@@ -180,6 +180,17 @@ git clone https://github.com/SILENTGOD0726/maimai-charting-skill.git .agents/ski
 
 模板在 [assets](assets/)；AI应根据实际任务填写，不能用空模板冒充研究结果。
 
+## V2.3 的手顺草稿与短句检查
+
+草稿可以分别给 TAP、TOUCH、HOLD、星头和轨迹分配手顺。导出前核对去除标记后的事件时间，用新文件保存可编辑的 simai。
+
+~~~bash
+python scripts/chart_review.py assets/phrase.draft.txt --draft --export maidata.txt
+python scripts/chart_review.py maidata.txt --window 1.5 7.5
+~~~
+
+检查报告列出持续占手、出手接续、尾部余量和片段中的无任务间隔。可选几何采样帮助定位沿途蹭键与双轨接近。查看[命令说明](references/review-cli.md)和[短句实验](references/phrase-lab.md)。
+
 ## 自带的结构检查器
 
 要求Python 3.9或更新版本，无第三方依赖。进入本技能目录：
@@ -217,7 +228,7 @@ python -m unittest discover -s tests -v
 
 ## 版本记录
 
-**当前版本：2.2.0。** 本轮更新案例研究、体验对照、研究卡与行为试用场景，自带检查器功能未变。行为试用输入和预期不是已运行的质量评分。
+**当前版本 2.3.0。** 新增手顺草稿导出、名义时间轴、片段占手统计、可选几何检查和实作案例。
 
 ### V2.0相对V1的变化
 
@@ -245,9 +256,13 @@ references/
   design-cases.md                具体案例、证据边界与 A/B 实验
   simai-syntax.md                原生语法速查
   tools-and-sources.md           工具选择与证据层级
+  review-cli.md                  时间轴与手顺导出
+  phrase-lab.md                  短句实验
 assets/                         maidata、段落表、短句表、研究卡、审查表
 scripts/quick_lint.py            轻量结构检查
-tests/test_quick_lint.py         自动化回归测试
+scripts/chart_review.py          手顺导出与名义时间轴
+scripts/path_review.py           可选轨迹采样
+tests/                           自动化回归测试
 evals/evals.json                 技能行为试用请求与预期
 ~~~
 

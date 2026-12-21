@@ -43,10 +43,11 @@
 
 ~~~bash
 python scripts/quick_lint.py path/to/maidata.txt
+python scripts/chart_review.py path/to/maidata.txt
 python -m unittest discover -s tests -v
 ~~~
 
-返回码0：没有ERROR，但可能有WARN；1：有ERROR；2：输入无法读取。未知时值给WARN，不宣称已识别。检查器不识别引擎私有注释；带注释的源文件交给支持该格式的解析器，或用确认不改变谱意的导出副本检查。
+`quick_lint.py` 的退出码 0 表示没有 ERROR，仍可能有 WARN。1 表示有 ERROR，2 表示输入无法读取。未知时值给 WARN。时间轴工具遇到不支持的记法会停止，另见[用法与退出码](review-cli.md)。带注释的源文件交给支持该格式的解析器，或用确认不改变谱意的导出副本检查。
 
 ## 最小实现
 
