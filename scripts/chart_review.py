@@ -12,6 +12,7 @@ from fractions import Fraction as F
 from pathlib import Path
 
 from quick_lint import FIELD, lint, sections
+from music_review import add_window_details, compare_phrases, cue_map
 
 TOUCH = r"(?:[ABDE][1-8]|C[12]?)"
 SEGMENT = re.compile(r"(V[1-8]{2}|(?:pp|qq|[-<>^vpqszw])[1-8])(?:\[([^\[\]]+)\])?")
@@ -170,6 +171,10 @@ def parse_chart(body, first, draft):
                         add("head", slide[1], now, now)
                         first_wait = None
                         for track in tracks:
+                            # Some community transcriptions place the break flag before
+                            # the final duration. Accept this spelling only for read-only study.
+                            if not draft:
+                                track = re.sub(r"(?<=[1-8])b(?=\[[^\[\]]+\]$)", "", track)
                             parts, wait, lengths = parse_track(slide[1], track.removesuffix("b"), bpm)
                             if first_wait is not None and wait != first_wait:
                                 raise ValueError("different branch waits require engine-specific review")
@@ -298,13 +303,17 @@ def window_summary(events, start, end):
             occupied[p["hand"] or "unlabelled"] += b - a
     if end > free + EPS:
         gaps.append([free, end])
-    return dict(start=start, end=end, new_inputs=len(attacks),
-                attack_times=sorted({p["start"] for p in attacks}),
-                carry_in_cells=[p["cell"] for p in tasks if p["start"] < start < p["end"]],
-                sustained_task_seconds=dict(occupied), task_free_intervals=gaps)
+    summary = dict(
+        start=start, end=end, new_inputs=len(attacks),
+        attack_times=sorted({p["start"] for p in attacks}),
+        carry_in_cells=[p["cell"] for p in tasks if p["start"] < start < p["end"]],
+        sustained_task_seconds=dict(occupied), task_free_intervals=gaps,
+    )
+    return add_window_details(summary, events, start, end)
 
 
-def run(text, draft=False, repeat_ms=200, geometry=None, difficulty=None, window=None):
+def run(text, draft=False, repeat_ms=200, geometry=None, difficulty=None, window=None,
+        compare=None, cues=None):
     text = text.lstrip("\ufeff")
     charts, issues = sections(text)
     if issues:
@@ -348,10 +357,21 @@ def run(text, draft=False, repeat_ms=200, geometry=None, difficulty=None, window
                   hands_labelled=draft, geometry="sampled" if geometry else "not_checked",
                   repeat_ms=repeat_ms, flags=flags, task_free_intervals=gaps, events=events,
                   transfers=moves)
-    if window is not None:
-        if window[0] < float(first) or window[1] > end:
+    if not draft:
+        report["alternate_break_cells"] = sorted({p["cell"] for p in events
+            if p["kind"] == "slide" and re.search(r"[1-8]b\[", p["note"])})
+    for name, bounds in (("window", window), ("second_window", compare)):
+        if bounds is None:
+            continue
+        if bounds[0] < float(first) or bounds[1] > end:
             raise ValueError("window outside chart timeline")
-        report["window"] = window_summary(events, *window)
+        report[name] = window_summary(events, *bounds)
+    if compare is not None:
+        if window is None:
+            raise ValueError("--compare requires --window")
+        report["comparison"] = compare_phrases(events, window, compare)
+    if cues is not None:
+        report["cues"] = cue_map(events, cues, float(first), end)
     return report, output
 
 
@@ -363,13 +383,17 @@ def main():
     ap.add_argument("--difficulty", type=int)
     ap.add_argument("--repeat-ms", type=int, default=200)
     ap.add_argument("--window", nargs=2, type=float, metavar=("START", "END"), help="phrase in seconds")
+    ap.add_argument("--compare", nargs=2, type=float, metavar=("START", "END"),
+                    help="second aligned phrase with the same duration as --window")
+    ap.add_argument("--cue", type=float, nargs="+", help="selected musical landmarks in seconds")
     ap.add_argument("--geometry", type=Path, help="trusted local MaiMuriDX source directory")
     args = ap.parse_args()
     if args.repeat_ms < 0 or (args.export and not args.draft):
         ap.error("nonnegative --repeat-ms and --draft for --export required")
     try:
         report, output = run(args.file.read_text(encoding="utf-8-sig"), args.draft,
-                             args.repeat_ms, args.geometry, args.difficulty, args.window)
+                             args.repeat_ms, args.geometry, args.difficulty, args.window,
+                             args.compare, args.cue)
         blocked = any(f["code"] in ("hand_overlap", "cut_by_E", "no_tail_margin") for f in report["flags"])
         if args.export and not blocked:
             with args.export.open("x", encoding="utf-8", newline="\n") as fp:

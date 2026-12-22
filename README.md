@@ -1,4 +1,4 @@
-# maimai-charting Agent Skill · V2.3
+# maimai-charting Agent Skill · V2.4
 
 **一个帮助AI研究参考谱、理解音乐结构、设计动作并检查谱面的舞萌DX写谱技能。**
 
@@ -17,6 +17,20 @@
 | 研究官谱或优秀自制谱 | 分开研究全曲结构与局部手法，核对来源和时间位置 | 参考谱研究卡、可迁移条件 |
 | 检查格式和导入问题 | 快检基本结构，再结合目标解析器/播放器 | 检查结果与未验证项 |
 | 根据玩家反馈迭代 | 保留用户认可的音乐动机，优先修关键问题 | 修改前后片段、复核记录 |
+
+## V2.4 · 从官谱学习取音和动作
+
+打开[谱师亲述与官谱对照](references/official-arrangement.md)，可以按实际写谱问题选例。比如《幽霊東京》怎样让两次主题既熟悉又有新意，《ウミユリ海底譚》怎样维持律动并调节连续起滑的负担，《RONDØ》怎样让同一段停顿带来两种手感。
+
+先试试[八小节练习](references/phrase-lab.md)。它包含两次各四小节的主题，第二次在鼓花前先撤掉部分点按，再让两手展开。
+
+~~~bash
+python scripts/chart_review.py assets/reprise.draft.txt --draft --window 0 8 --compare 8 16 --cue 10.5 11.5 13 15 15.5
+~~~
+
+这条命令会列出起音、持续动作、重合拍位和空档。第 13 秒有两条滑动同时落下，第 15 秒留给扫键后的回位。参数取自练习稿，用于真实歌曲时需要先确认音源和乐句位置。[参数与读法](references/review-cli.md)
+
+> 请保留我主歌的切分主题。先听两遍副歌的声部差别，再给第二遍设计一次有依据的变化。标出情绪高潮、手上最难的一处，以及动作真正结束的时刻。检查前后各两拍，给我能试打的短段。
 
 ### V2.0更关注的三件事
 
@@ -228,7 +242,7 @@ python -m unittest discover -s tests -v
 
 ## 版本记录
 
-**当前版本 2.3.0。** 新增手顺草稿导出、名义时间轴、片段占手统计、可选几何检查和实作案例。
+**当前版本 2.4.0。** 包含谱师亲述、跨曲目案例、乐句复现对照和音乐标记核对。详见[更新日志](CHANGELOG.md)。
 
 ### V2.0相对V1的变化
 
@@ -258,10 +272,12 @@ references/
   tools-and-sources.md           工具选择与证据层级
   review-cli.md                  时间轴与手顺导出
   phrase-lab.md                  短句实验
+  official-arrangement.md        谱师亲述与官谱编排对照
 assets/                         maidata、段落表、短句表、研究卡、审查表
 scripts/quick_lint.py            轻量结构检查
 scripts/chart_review.py          手顺导出与名义时间轴
 scripts/path_review.py           可选轨迹采样
+scripts/music_review.py          乐句对照与已知音乐标记核对
 tests/                           自动化回归测试
 evals/evals.json                 技能行为试用请求与预期
 ~~~

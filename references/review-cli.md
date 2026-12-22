@@ -25,6 +25,18 @@ python scripts/chart_review.py maidata.txt --geometry path/to/MaiMuriDX
 
 退出码 0 表示完成检查，仍可带提示。1 表示有指定手重叠、E 截断或尾部无余量，此时不导出。2 表示输入、语法、模型或输出失败。200 毫秒阈值用于筛查，不是官方判定时间。正常导出后仍要处理其余提示并在目标编辑器核对。
 
+## 对照两句与音乐重音
+
+~~~bash
+python scripts/chart_review.py assets/reprise.draft.txt --draft --window 0 8 --compare 8 16 --cue 2.5 3.5 13 15 15.5
+~~~
+
+- 两个窗口均为左闭右开，用已校准的音频秒数。先找相同的乐句起点，选等长片段，避开恰好位于四舍五入边界的输入。不同速度或不等长的乐句请分别按拍对齐后分析。
+- `attack_instants` 合并同刻输入，`new_inputs` 逐音符计数。`simultaneous_instants` 是有多个输入的时刻数。`starts_by_kind` 中 head 指星头，slide 指实际开始移动，两者可落在不同窗口。长按和滑动跨过窗口末端会出现在 `carry_out_cells`。
+- `comparison` 列出两句共同、独有和同刻记法发生变化的位置，全部相对于各自窗口起点。允许 1 毫秒的秒数舍入误差。写法不同也会触发记法变化，需回看具体节奏与手顺。
+- `--cue` 接受已知音乐标记的绝对秒数。`coincident` 给出同刻输入、启动、到尾和松手，`continuing` 显示仍在持续的动作。两栏均空时检查留白是否有意。相差超过 1 毫秒时不会归为同刻，这个精度仅用于对照已标好的时间。程序不听音，也不替用户移动谱面。
+- 普通谱研究额外识别末段时值前的 BREAK 写法，如 `1-4b[4:1]`，在 `alternate_break_cells` 标出并保留原文。新草稿仍使用 `1-4[4:1]b`。不明确的扩展交给匹配的解析器。
+
 ## 可选几何采样
 
 只传入可信的本地 [MaiMuriDX 源码](https://github.com/Minepig/MaiMuriDX)目录，按对应版本准备依赖。需包含 core.py、slides.py 和 config.json。已验证源码提交为 0ebab7ff6853a159ef6af76d9e3c43b23157bb5e。工具不会自动安装依赖。遇到扇形时，先单独做普通时间轴检查。

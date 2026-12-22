@@ -1,4 +1,4 @@
 interface:
   display_name: "舞萌 DX 写谱助手"
-  short_description: "按乐句创作与修改舞萌谱面，复核滑星、双手接续和节奏时间轴"
-  default_prompt: "请用 $maimai-charting 根据我提供的音乐或谱面设计动作短句，检查两手接续并标明验证范围。"
+  short_description: "借鉴官谱安排舞萌乐句、情绪起伏和手顺，复核滑星与音乐重音"
+  default_prompt: "请用 $maimai-charting 根据我提供的音乐或谱面，找出想让人记住的动作，设计乐句的起伏和复现，检查两手接续并标明验证范围。"
