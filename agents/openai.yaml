@@ -1,4 +1,4 @@
 interface:
   display_name: "舞萌 DX 写谱助手"
-  short_description: "借鉴官谱设计乐句起伏，对照音频和双手接续，排查滑星蹭键与撞尾"
-  default_prompt: "请用 $maimai-charting 根据我提供的音乐或谱面，找出想让人记住的动作，设计乐句的起伏和复现，对照取音和左右手回位并标明验证范围。"
+  short_description: "上传音频生成整曲谱面，检查自制谱的取音与手顺，从试玩反馈中持续改进"
+  default_prompt: "请用 $maimai-charting 按我的要求从音频写谱、检查已有谱面或复盘试玩反馈，说明实际检查结果和待验证项。"
