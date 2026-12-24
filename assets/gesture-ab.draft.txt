@@ -1,0 +1,12 @@
+&title=One Fill, Two Gestures
+&artist=Original timing study
+&first=0
+&des=Same rhythm, two hand patterns
+&inote_5=
+(120){16}R:4-1[4:1]/L:5-8[4:1],,,,,,,,,,,,L:7,,R:2,,
+R:1,R:2,R:3,R:4,L:5,L:6,L:7,L:8,,,,,R:1b/L:8b,,,,
+{8}R:2/L:7,,R:3,,L:6,,R:4/L:5,,
+{16}R:4-1[4:1]/L:5-8[4:1],,,,,,,,,,,,L:7,,R:2,,
+R:1,L:8,R:2,L:7,R:3,L:6,R:4,L:5,,,,,R:1b/L:8b,,,,
+{8}R:2/L:7,,R:3,,L:6,,R:4/L:5,,
+E

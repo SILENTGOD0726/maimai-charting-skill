@@ -42,3 +42,25 @@ python scripts/chart_review.py assets/reprise.draft.txt --draft --window 0 8 --c
 只传入可信的本地 [MaiMuriDX 源码](https://github.com/Minepig/MaiMuriDX)目录，按对应版本准备依赖。需包含 core.py、slides.py 和 config.json。已验证源码提交为 0ebab7ff6853a159ef6af76d9e3c43b23157bb5e。工具不会自动安装依赖。遇到扇形时，先单独做普通时间轴检查。
 
 轨迹约以每秒 360 个点采样。比较 1080 坐标中的 60、90 像素半径，时间范围从输入前约 258 毫秒到输入后 25 毫秒，HOLD 检查到名义释放之后。报告中的半径和时间范围属于复查用参数。完整感应状态、实际掌形、身体动作和判定队列需要另验。
+
+## 分手与本地音频
+
+带手标的 `--draft` 会在各窗口下给出 `hands.L`、`hands.R`。`new_inputs` 统计输入数，`carry_in_cells` 和 `carry_out_cells` 标出跨窗口的持续任务。`longest_free_s` 与 `task_free_intervals` 给出无任务的时长和区间。已标换手时按实际承担滑动的一侧计算。用 `transfers` 查下一目标、回位时间和键位直线距离，空档不扣除回位耗时。普通谱没有左右手推断。
+
+~~~bash
+python scripts/chart_review.py maidata.txt --difficulty 5 --audio track.flac --window 12 18 --compare 36 42 --cue 13.5 37.5
+~~~
+
+`--audio` 只接收本地文件，需要 FFmpeg 在 PATH 中，当前 Python 可导入 NumPy ≥ 1.20 和 SciPy。至少给一个非负、长 0.1–60 秒的 `--window`。第二个窗口可省略。按已解码音频的绝对秒数填写，事件已计入 `&first`，不要再加偏移。换剪辑前重新核对首拍和后段漂移。缺依赖、无文件或窗口超出音源时返回 2，不导出。
+
+| 音频字段 | 怎样读 |
+|---|---|
+| `audio.windows[].usable_signal`、`rms_dbfs` | 静音或信号过弱时不列峰值与特征占比。完全静音时 RMS 分贝为空。 |
+| `band_power_share` | 40–250、250–2000、2000–7600 Hz 三段的相对能量，按这三段总和归一。 |
+| `percussive_share`、`sustained_share` | 中值滤波软掩码估计的瞬态和延续特征占比。不能当作乐器、人声或鼓组音量。 |
+| `peak_count`、`highlights` | 窗内局部变化峰总数，按强度最多展示 8 个。`band` 表示平均谱增量最大的频段。`nearby[].delta_ms` 为动作时刻减峰值时刻，正值表示动作在后。`continuing_cells` 标出此时正在持续的任务。 |
+| `cue_peaks` | 对每个窗内标记找 ±45 毫秒内最近的峰，包括边缘附近的窗外上下文。`peak_minus_cue_ms` 正值表示峰在标记之后，无匹配则为空。`audio.outside_window_cues` 单列所有窗外标记。 |
+
+谱面 `coincident` 的 1 毫秒容差用于已知时间核对，音频的 45 毫秒范围用于找回听点。两者都不是游戏判定宽度。峰值不等于应打的音，不能据此整体平移谱面。无峰也可能对应延续、停顿或释放。
+
+算法将首条音轨解码为 16 kHz 单声道，窗口两侧尽量取 300 毫秒上下文。使用 64 毫秒 Hann 窗，步长 5 毫秒。频谱中值滤波分别沿时间取 31 帧、沿频率取 17 格，再计算软掩码。对数幅度正向差分经局部背景扣除后选峰。相邻声音、混响、混音与单声道抵消均会影响结果。窗口边缘可能含邻句信息。方法参考 [FitzGerald 的中值滤波分离研究](https://www.dafx.de/paper-archive/2010/DAFx10/DerryFitzGerald_DAFx10_P15.pdf)与 [FMP 频谱变化检测](https://www.audiolabs-erlangen.de/resources/MIR/FMP/C6/C6S1_NoveltySpectral.html)。参数为项目选择。

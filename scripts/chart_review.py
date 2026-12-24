@@ -286,7 +286,7 @@ def review(events, end, repeat_ms):
     return flags, gaps
 
 
-def window_summary(events, start, end):
+def window_summary(events, start, end, *, by_hand=True):
     """Clip active intervals, including tasks that begin before the selected phrase."""
     if not (math.isfinite(start) and math.isfinite(end) and start < end):
         raise ValueError("window needs two finite ascending times")
@@ -309,6 +309,16 @@ def window_summary(events, start, end):
         carry_in_cells=[p["cell"] for p in tasks if p["start"] < start < p["end"]],
         sustained_task_seconds=dict(occupied), task_free_intervals=gaps,
     )
+    if by_hand and events and all(p["hand"] in ("L", "R") for p in events):
+        # Keep the whole lead-in: a HOLD or a moving star may cross the left boundary.
+        summary["hands"] = {}
+        for hand in ("L", "R"):
+            side = [p for p in events if p["hand"] == hand]
+            detail = window_summary(side, start, end, by_hand=False)
+            summary["hands"][hand] = {
+                key: detail[key] for key in ("new_inputs", "longest_free_s", "task_free_intervals",
+                                             "carry_in_cells", "carry_out_cells")
+            }
     return add_window_details(summary, events, start, end)
 
 
@@ -386,6 +396,7 @@ def main():
     ap.add_argument("--compare", nargs=2, type=float, metavar=("START", "END"),
                     help="second aligned phrase with the same duration as --window")
     ap.add_argument("--cue", type=float, nargs="+", help="selected musical landmarks in seconds")
+    ap.add_argument("--audio", type=Path, help="local music for --window; needs FFmpeg, NumPy and SciPy")
     ap.add_argument("--geometry", type=Path, help="trusted local MaiMuriDX source directory")
     args = ap.parse_args()
     if args.repeat_ms < 0 or (args.export and not args.draft):
@@ -394,6 +405,9 @@ def main():
         report, output = run(args.file.read_text(encoding="utf-8-sig"), args.draft,
                              args.repeat_ms, args.geometry, args.difficulty, args.window,
                              args.compare, args.cue)
+        if args.audio:
+            from audio_review import inspect_audio
+            report["audio"] = inspect_audio(args.audio, report, args.cue)
         blocked = any(f["code"] in ("hand_overlap", "cut_by_E", "no_tail_margin") for f in report["flags"])
         if args.export and not blocked:
             with args.export.open("x", encoding="utf-8", newline="\n") as fp:

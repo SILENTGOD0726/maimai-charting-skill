@@ -4,12 +4,12 @@ description: >-
   为舞萌 DX（maimai）写谱、改谱、研究参考谱和审查 simai / maidata。参考官谱安排取音、情绪起伏、复现和扫键转圈，按双手动作导出可编辑谱面，排查滑星蹭 TAP、撞尾、飞手、多押及启动节奏问题。
 license: MIT
 metadata:
-  version: "2.4.0"
+  version: "2.4.1"
   language: zh-CN
-  compatibility: "UTF-8 / Python 3.9+ for core scripts / optional local MaiMuriDX for geometry"
+  compatibility: "UTF-8 / Python 3.9+ for core scripts / optional MaiMuriDX for geometry / FFmpeg, NumPy >=1.20 and SciPy for audio"
 ---
 
-# maimai DX 写谱助手 V2.4
+# maimai DX 写谱助手 V2.4.1
 
 把歌曲里值得记住的声音做成玩家愿意再打一次的动作。先确定取音、段落和目标玩家，再写谱与验证。
 
@@ -21,6 +21,7 @@ metadata:
 | 改局部 / 查蹭键与多押 | [手顺与判定](references/hand-and-judgement.md)、[语法速查](references/simai-syntax.md) | 保留上下文的时间表、风险与最小改法 |
 | 学习官谱 / 优秀自制谱 / 教程 | [参考谱研究](references/reference-study.md)、[谱师亲述与官谱对照](references/official-arrangement.md) | 带来源、证据层级、操作推断和迁移条件的研究卡 |
 | 输出 / 导入 / 格式问题 | [语法速查](references/simai-syntax.md)、[工具与证据](references/tools-and-sources.md) | UTF-8文件、快检和目标工具验证记录 |
+| 音频取舍 / 手顺对照 / 试玩反馈 | [取音与试玩](references/listening-and-playtest.md)、[命令说明](references/review-cli.md) | 标出声音变化、动作选择和回位代价，提供可复测的修改 |
 | 实作 / 验收 | [手顺草稿与时间轴](references/review-cli.md)、[短句实验](references/phrase-lab.md) | 可编辑谱、分手时间轴、出口复查与适用边界 |
 
 只读本次需要的材料。用户要求学习时只研究，要求小段时做完整短句，要求全曲时覆盖全曲。改谱保留原件和已认可的取音、风格与结构。
@@ -64,6 +65,10 @@ python scripts/chart_review.py path/to/maidata.txt
 以上命令在技能根目录运行。写新谱可用[带左右手标注的示例](assets/phrase.draft.txt)先排动作，再按[工具说明](references/review-cli.md)导出普通 simai。单纯检查原谱时无需重写成草稿。查看报告中的结束余量、持续任务、同键间隔及前后接续。遇到不支持的记法，保留原文，改用匹配的解析器。仅在明确提供可信的本地 MaiMuriDX 源码时启用几何采样。
 
 写重复段时，用同一音源上已对齐的两个时段执行 `--window` 和 `--compare`。用 `--cue` 查看特定重音落在输入、滑动或释放的哪一刻。没有真实时间标注时先核对音源。示例与解释见[八小节复现练习](references/phrase-lab.md)。
+
+有本地配套音频且需要判断取音时，在上述时间窗加 `--audio`。先列出想保留的声音与有意留空的位置，再用峰值定位回听。持续音上没有峰也可保留起滑或释放。若无法听审，将声部和情绪解释标为待核实，不能按峰值自动补键或移动偏移。
+
+改手感时优先固定拍点，比较两版的主动作、左右手出口和下一句首拍。带手标的草稿先查 `window.hands`，再查 `transfers`。无手标时只描述候选解法。反馈分开记录初见误读、熟悉后仍然赶手和已经能打但缺少音乐回应的情形。按[对照练习](references/listening-and-playtest.md)只改最有可能的原因，再连前后句复核。
 
 ## 把重音写成动作
 
