@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 157" width="1200" height="157" role="img">
+<title>迪拉熊提示，别把滑星的移动时间当成空拍</title>
+<g font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',Arial,sans-serif" fill="#153460" stroke-linejoin="round" stroke-linecap="round">
+<rect width="1200" height="157" rx="29" fill="#153460"/>
+<path fill="#215079" d="M24 1H235L166 157H29Q0 157 0 128V27Q0 0 24 1"/>
+<circle cx="109" cy="79" r="68" fill="#ffe878"/>
+<g transform="translate(105 63) rotate(11) scale(.48)"><g stroke="#181423" stroke-width="5.8" fill="#fff" stroke-linecap="round" stroke-linejoin="round">
+<path d="M32 131 Q115 195 110 142 C108 116 77 120 85 142 S145 153 155 127" fill="none" stroke-width="7"/>
+<g transform="translate(155 127) rotate(30)"><path d="M-8 -14V-29M8 -14V-29"/><path d="M-15 -15H15V-5 A15 15 0 0 1-15 -5Z" fill="#454057"/></g>
+<path d="M-40 138 C-48 177 -12 186 -9 144M8 145 C16 181 51 172 39 137"/>
+<path d="M-47 64 Q-83 151 -10 151 Q71 155 52 68Z"/>
+<path d="M-47 75 C-71 97 -100 57 -113 70 C-142 93 -79 136 -51 111"/>
+<path d="M45 77 C76 94 100 31 117 49 C143 68 93 130 54 112"/>
+<path d="M-19.31,-97.10 A99,99 0 0 1 19.31,-97.10 L14.05,-70.62 A72,72 0 0 0 -14.05,-70.62Z" fill="#f0efef" stroke-width="4.8"/><path d="M19.31,-97.10 A99,99 0 0 1 55.00,-82.32 L40.00,-59.87 A72,72 0 0 0 14.05,-70.62Z" fill="#48bed1" stroke-width="4.8"/><path d="M55.00,-82.32 A99,99 0 0 1 82.32,-55.00 L59.87,-40.00 A72,72 0 0 0 40.00,-59.87Z" fill="#f0efef" stroke-width="4.8"/><path d="M82.32,-55.00 A99,99 0 0 1 97.10,-19.31 L70.62,-14.05 A72,72 0 0 0 59.87,-40.00Z" fill="#48bed1" stroke-width="4.8"/><path d="M97.10,-19.31 A99,99 0 0 1 97.10,19.31 L70.62,14.05 A72,72 0 0 0 70.62,-14.05Z" fill="#f0efef" stroke-width="4.8"/><path d="M97.10,19.31 A99,99 0 0 1 82.32,55.00 L59.87,40.00 A72,72 0 0 0 70.62,14.05Z" fill="#48bed1" stroke-width="4.8"/><path d="M82.32,55.00 A99,99 0 0 1 55.00,82.32 L40.00,59.87 A72,72 0 0 0 59.87,40.00Z" fill="#f0efef" stroke-width="4.8"/><path d="M55.00,82.32 A99,99 0 0 1 19.31,97.10 L14.05,70.62 A72,72 0 0 0 40.00,59.87Z" fill="#48bed1" stroke-width="4.8"/><path d="M19.31,97.10 A99,99 0 0 1 -19.31,97.10 L-14.05,70.62 A72,72 0 0 0 14.05,70.62Z" fill="#f0efef" stroke-width="4.8"/><path d="M-19.31,97.10 A99,99 0 0 1 -55.00,82.32 L-40.00,59.87 A72,72 0 0 0 -14.05,70.62Z" fill="#48bed1" stroke-width="4.8"/><path d="M-55.00,82.32 A99,99 0 0 1 -82.32,55.00 L-59.87,40.00 A72,72 0 0 0 -40.00,59.87Z" fill="#f0efef" stroke-width="4.8"/><path d="M-82.32,55.00 A99,99 0 0 1 -97.10,19.31 L-70.62,14.05 A72,72 0 0 0 -59.87,40.00Z" fill="#48bed1" stroke-width="4.8"/><path d="M-97.10,19.31 A99,99 0 0 1 -97.10,-19.31 L-70.62,-14.05 A72,72 0 0 0 -70.62,14.05Z" fill="#f0efef" stroke-width="4.8"/><path d="M-97.10,-19.31 A99,99 0 0 1 -82.32,-55.00 L-59.87,-40.00 A72,72 0 0 0 -70.62,-14.05Z" fill="#48bed1" stroke-width="4.8"/><path d="M-82.32,-55.00 A99,99 0 0 1 -55.00,-82.32 L-40.00,-59.87 A72,72 0 0 0 -59.87,-40.00Z" fill="#f0efef" stroke-width="4.8"/><path d="M-55.00,-82.32 A99,99 0 0 1 -19.31,-97.10 L-14.05,-70.62 A72,72 0 0 0 -40.00,-59.87Z" fill="#48bed1" stroke-width="4.8"/>
+<circle r="99" fill="none"/>
+<path d="M-55 -46 C-67 -61 -48 -75 -36 -62 A72 72 0 0 1 36 -62 C48 -75 67 -61 55 -46 A72 72 0 1 1 -55 -46Z"/>
+<g stroke="none" fill="#181423"><circle cx="-33" cy="19" r="8"/><circle cx="33" cy="19" r="8"/><path d="M-6 20Q-9 16 0 16T6 20L0 25Z"/><circle cx="53" cy="66" r="1.8"/><circle cx="61" cy="58" r="1.8"/></g>
+<path d="M0 23V32M-7 39L0 32L7 39" stroke-width="4.8" fill="none"/>
+<g fill="#ffb5b5" stroke="none"><ellipse cx="-48" cy="30" rx="7" ry="3.4"/><ellipse cx="48" cy="30" rx="7" ry="3.4"/></g></g></g>
+<path d="M212 72l22 -14v28Z" fill="#fff"/>
+<rect x="232" y="24" width="923" height="109" rx="19" fill="#fff"/>
+<text x="266" y="69" font-size="31" font-weight="bold">这拍没下新键，两只手就都空了吗？</text>
+<text x="266" y="109" font-size="24" fill="#156584">看准星头、起滑和收尾，再决定下一组双押放在哪。</text><path transform="translate(1114 60) scale(1.8)" fill="#ff678b" d="M0 -12Q1 -1 11 0Q1 1 0 12Q-1 1 -11 0Q-1 -1 0 -12Z"/><path transform="translate(1085 88) scale(1.0)" fill="#ffbc32" d="M0 -12Q1 -1 11 0Q1 1 0 12Q-1 1 -11 0Q-1 -1 0 -12Z"/>
+</g></svg>

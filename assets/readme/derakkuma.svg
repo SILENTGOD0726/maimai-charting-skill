@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 356" width="1200" height="356" role="img">
+<title>maimai-charting · 舞萌 DX 写谱助手，挥手的迪拉熊</title>
+<g font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',Arial,sans-serif" fill="#153460" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<pattern id="dot" width="19" height="19" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="2.4" fill="#24b7ca" opacity=".2"/></pattern>
+<pattern id="slash" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="7" height="16" fill="#fff" opacity=".36"/></pattern>
+<clipPath id="edge"><rect width="1200" height="356" rx="33"/></clipPath>
+</defs>
+<g clip-path="url(#edge)">
+<rect width="1200" height="356" fill="#edfcff"/>
+<path fill="url(#dot)" d="M0 0H1199V356H0Z"/>
+<path d="M-20 49L604 -95L716 299L-35 435Z" fill="#fff" opacity=".88"/>
+<circle cx="983" cy="184" r="305" fill="#37c9d4"/>
+<circle cx="983" cy="184" r="275" fill="none" stroke="white" stroke-width="5" stroke-dasharray="10 17"/>
+<circle cx="983" cy="184" r="241" fill="#ffe372"/>
+<circle cx="983" cy="184" r="241" fill="url(#slash)"/>
+<circle cx="983" cy="184" r="190" fill="#fff6d3"/>
+<path d="M0 320H507L470 356H0Z" fill="#39c8d7"/>
+<path d="M499 356L535 320H601L565 356Z" fill="#ff7b95"/>
+<path d="M583 356L619 320H649L613 356Z" fill="#ffd153"/>
+<g transform="translate(61 54)">
+<rect width="333" height="46" rx="23" fill="#153460"/>
+<circle cx="24" cy="23" r="7" fill="#58e7df"/>
+<text x="43" y="31" fill="#fff" font-family="Arial,sans-serif" font-weight="bold" font-size="25" letter-spacing="1.8">maimai-charting</text>
+<path d="M279 15l8 8-8 8M294 15l8 8-8 8" fill="none" stroke="#ffdc5b" stroke-width="4"/>
+<g font-size="73" font-weight="900" letter-spacing="-2">
+<text x="0" y="151" stroke="#adecf4" stroke-width="3" fill="#adecf4">舞萌 <tspan font-family="Arial,sans-serif" font-weight="900" font-style="italic">DX</tspan> 写谱助手</text>
+<text x="0" y="143" stroke="#153460" stroke-width="1.7">舞萌 <tspan fill="#ee517b" stroke="#ee517b" font-family="Arial,sans-serif" font-weight="900" font-style="italic">DX</tspan> 写谱助手</text>
+</g>
+<path d="M1 218H470" stroke="#ffe478" stroke-width="14"/>
+<text x="0" y="219" font-size="32" font-weight="bold">把喜欢的歌，写成想再打一遍的谱。</text>
+</g>
+<g fill="none" stroke="#ff6487" stroke-width="8"><path d="M1060 54l13 -23 M1079 68l24 -11"/></g>
+<g transform="translate(944 133) rotate(-10) scale(1.13)"><g stroke="#181423" stroke-width="5.8" fill="#fff" stroke-linecap="round" stroke-linejoin="round">
+<path d="M32 131 Q115 195 110 142 C108 116 77 120 85 142 S145 153 155 127" fill="none" stroke-width="7"/>
+<g transform="translate(155 127) rotate(30)"><path d="M-8 -14V-29M8 -14V-29"/><path d="M-15 -15H15V-5 A15 15 0 0 1-15 -5Z" fill="#454057"/></g>
+<path d="M-40 138 C-48 177 -12 186 -9 144M8 145 C16 181 51 172 39 137"/>
+<path d="M-47 64 Q-83 151 -10 151 Q71 155 52 68Z"/>
+<path d="M-47 75 C-71 97 -100 57 -113 70 C-142 93 -79 136 -51 111"/>
+<path d="M45 77 C76 94 100 31 117 49 C143 68 93 130 54 112"/>
+<path d="M-19.31,-97.10 A99,99 0 0 1 19.31,-97.10 L14.05,-70.62 A72,72 0 0 0 -14.05,-70.62Z" fill="#f0efef" stroke-width="4.8"/><path d="M19.31,-97.10 A99,99 0 0 1 55.00,-82.32 L40.00,-59.87 A72,72 0 0 0 14.05,-70.62Z" fill="#48bed1" stroke-width="4.8"/><path d="M55.00,-82.32 A99,99 0 0 1 82.32,-55.00 L59.87,-40.00 A72,72 0 0 0 40.00,-59.87Z" fill="#f0efef" stroke-width="4.8"/><path d="M82.32,-55.00 A99,99 0 0 1 97.10,-19.31 L70.62,-14.05 A72,72 0 0 0 59.87,-40.00Z" fill="#48bed1" stroke-width="4.8"/><path d="M97.10,-19.31 A99,99 0 0 1 97.10,19.31 L70.62,14.05 A72,72 0 0 0 70.62,-14.05Z" fill="#f0efef" stroke-width="4.8"/><path d="M97.10,19.31 A99,99 0 0 1 82.32,55.00 L59.87,40.00 A72,72 0 0 0 70.62,14.05Z" fill="#48bed1" stroke-width="4.8"/><path d="M82.32,55.00 A99,99 0 0 1 55.00,82.32 L40.00,59.87 A72,72 0 0 0 59.87,40.00Z" fill="#f0efef" stroke-width="4.8"/><path d="M55.00,82.32 A99,99 0 0 1 19.31,97.10 L14.05,70.62 A72,72 0 0 0 40.00,59.87Z" fill="#48bed1" stroke-width="4.8"/><path d="M19.31,97.10 A99,99 0 0 1 -19.31,97.10 L-14.05,70.62 A72,72 0 0 0 14.05,70.62Z" fill="#f0efef" stroke-width="4.8"/><path d="M-19.31,97.10 A99,99 0 0 1 -55.00,82.32 L-40.00,59.87 A72,72 0 0 0 -14.05,70.62Z" fill="#48bed1" stroke-width="4.8"/><path d="M-55.00,82.32 A99,99 0 0 1 -82.32,55.00 L-59.87,40.00 A72,72 0 0 0 -40.00,59.87Z" fill="#f0efef" stroke-width="4.8"/><path d="M-82.32,55.00 A99,99 0 0 1 -97.10,19.31 L-70.62,14.05 A72,72 0 0 0 -59.87,40.00Z" fill="#48bed1" stroke-width="4.8"/><path d="M-97.10,19.31 A99,99 0 0 1 -97.10,-19.31 L-70.62,-14.05 A72,72 0 0 0 -70.62,14.05Z" fill="#f0efef" stroke-width="4.8"/><path d="M-97.10,-19.31 A99,99 0 0 1 -82.32,-55.00 L-59.87,-40.00 A72,72 0 0 0 -70.62,-14.05Z" fill="#48bed1" stroke-width="4.8"/><path d="M-82.32,-55.00 A99,99 0 0 1 -55.00,-82.32 L-40.00,-59.87 A72,72 0 0 0 -59.87,-40.00Z" fill="#f0efef" stroke-width="4.8"/><path d="M-55.00,-82.32 A99,99 0 0 1 -19.31,-97.10 L-14.05,-70.62 A72,72 0 0 0 -40.00,-59.87Z" fill="#48bed1" stroke-width="4.8"/>
+<circle r="99" fill="none"/>
+<path d="M-55 -46 C-67 -61 -48 -75 -36 -62 A72 72 0 0 1 36 -62 C48 -75 67 -61 55 -46 A72 72 0 1 1 -55 -46Z"/>
+<g stroke="none" fill="#181423"><circle cx="-33" cy="19" r="8"/><circle cx="33" cy="19" r="8"/><path d="M-6 20Q-9 16 0 16T6 20L0 25Z"/><circle cx="53" cy="66" r="1.8"/><circle cx="61" cy="58" r="1.8"/></g>
+<path d="M0 23V32M-7 39L0 32L7 39" stroke-width="4.8" fill="none"/>
+<g fill="#ffb5b5" stroke="none"><ellipse cx="-48" cy="30" rx="7" ry="3.4"/><ellipse cx="48" cy="30" rx="7" ry="3.4"/></g></g></g><path transform="translate(739 68) scale(2.2)" fill="#fff" d="M0 -12Q1 -1 11 0Q1 1 0 12Q-1 1 -11 0Q-1 -1 0 -12Z"/><path transform="translate(698 105) scale(1.1)" fill="#ff6285" d="M0 -12Q1 -1 11 0Q1 1 0 12Q-1 1 -11 0Q-1 -1 0 -12Z"/><path transform="translate(767 282) scale(2.3)" fill="#fff" d="M0 -12Q1 -1 11 0Q1 1 0 12Q-1 1 -11 0Q-1 -1 0 -12Z"/><path transform="translate(748 245) scale(1.0)" fill="#153460" d="M0 -12Q1 -1 11 0Q1 1 0 12Q-1 1 -11 0Q-1 -1 0 -12Z"/><path transform="translate(1129 147) scale(2.6)" fill="#fff" d="M0 -12Q1 -1 11 0Q1 1 0 12Q-1 1 -11 0Q-1 -1 0 -12Z"/><path transform="translate(1157 110) scale(1.2)" fill="#ff5f83" d="M0 -12Q1 -1 11 0Q1 1 0 12Q-1 1 -11 0Q-1 -1 0 -12Z"/><path transform="translate(1117 303) scale(1.2)" fill="#fff" d="M0 -12Q1 -1 11 0Q1 1 0 12Q-1 1 -11 0Q-1 -1 0 -12Z"/><path transform="translate(639 153) scale(1.7)" fill="#ffd047" d="M0 -12Q1 -1 11 0Q1 1 0 12Q-1 1 -11 0Q-1 -1 0 -12Z"/><path transform="translate(604 121) scale(0.8)" fill="#ff6588" d="M0 -12Q1 -1 11 0Q1 1 0 12Q-1 1 -11 0Q-1 -1 0 -12Z"/></g>
+</g></svg>
