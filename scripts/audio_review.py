@@ -18,18 +18,15 @@ NEAR = .045
 BANDS = {"low": (40, 250), "mid": (250, 2000), "high": (2000, 7600)}
 
 
-def decode(path, start, end):
-    """Read a short crop plus real context, using decoded file time, never chart-relative time."""
-    if not 0 <= start < end or not .1 <= round(end - start, 8) <= 60:
-        raise ValueError("audio requires a non-negative 0.1 to 60 second window")
+def decode_local(path, origin, duration):
+    """Decode a bounded span from a local file. Caller checks coverage."""
     path = Path(path).expanduser()
     if not path.is_file():
         raise ValueError("expected a local audio file")
-    origin = max(0., start - MARGIN)
     command = [
         "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror",
         "-protocol_whitelist", "file", "-format_whitelist", "mp3,flac,wav,ogg,mov,aac,aiff",
-        "-i", str(path.resolve()), "-ss", f"{origin:.8f}", "-t", f"{end + MARGIN - origin:.8f}",
+        "-i", str(path.resolve()), "-ss", f"{origin:.8f}", "-t", f"{duration:.8f}",
         "-map", "0:a:0", "-vn", "-ac", "1", "-ar", str(RATE), "-f", "f32le", "pipe:1",
     ]
     try:
@@ -42,10 +39,19 @@ def decode(path, start, end):
         raise ValueError("ffmpeg could not decode the local audio: " +
                          proc.stderr.decode("utf-8", errors="replace")[-300:])
     samples = np.frombuffer(proc.stdout, dtype="<f4")
-    if len(samples) < round((end - origin) * RATE):
-        raise ValueError("window extends beyond decoded audio")
     if not np.isfinite(samples).all():
         raise ValueError("non-finite audio data")
+    return samples
+
+
+def decode(path, start, end):
+    """Read a short crop plus real context, using decoded file time, never chart-relative time."""
+    if not 0 <= start < end or not .1 <= round(end - start, 8) <= 60:
+        raise ValueError("audio requires a non-negative 0.1 to 60 second window")
+    origin = max(0., start - MARGIN)
+    samples = decode_local(path, origin, end + MARGIN - origin)
+    if len(samples) < round((end - origin) * RATE):
+        raise ValueError("window extends beyond decoded audio")
     return samples, origin
 
 

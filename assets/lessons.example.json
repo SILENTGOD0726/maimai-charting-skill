@@ -1,0 +1,16 @@
+[
+  {
+    "id": "pair-after-run",
+    "status": "retested",
+    "trigger": "run_into_pair",
+    "check": "对照左右手最后一键、各自回位时间和下一组双押的位置。原位重打也要松手。",
+    "evidence": "项目自带六小节练习的两版时间轴均已复算。左手同样有 625 毫秒，落点分别为 8→8、5→8。只验证了计算，未做真人试玩。"
+  },
+  {
+    "id": "tail-before-pair",
+    "status": "pending",
+    "trigger": "slide_into_pair",
+    "check": "检查双押前的滑尾会不会蹭到同区 TAP。",
+    "evidence": "待在自己的谱面中复测，尚未验证。"
+  }
+]

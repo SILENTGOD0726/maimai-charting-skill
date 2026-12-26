@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="studio-key" content="__STUDIO_KEY__">
+<link rel="icon" href="/bear.svg"><link rel="stylesheet" href="/ui.css">
+<title>舞萌写谱室 · maimai-charting</title></head>
+<body>
+<header><div class="wrap row"><div class="brand"><i></i>舞萌写谱室 <small>v2.5</small></div>
+<nav aria-label="主要功能"><button data-tab="music" class="active">音频起谱</button><button data-tab="review">自制谱检查</button><button data-tab="notes">试玩复盘</button></nav>
+<div class="row"><span id="status">本机运行</span><button id="quit" class="link">退出</button></div></div></header>
+<main class="wrap">
+<div role="alert" id="error" hidden></div>
+<section id="music">
+<div class="hero">
+<div><div class="eyebrow">01　/　音频起谱</div>
+<h1>想把哪首歌，<br>写成下一张<span>紫谱？</span></h1>
+<p>先找准拍子和段落，再把你想打的配置交给 AI。</p></div>
+<div class="illustration"><div class="disk"></div><img src="/bear.svg" alt="挥手的迪拉熊"><b>✦</b><i>✦</i></div>
+</div>
+<div class="cols">
+<article><h2>选一首歌</h2>
+<label class="drop" id="drop" for="track"><svg width="46" height="46" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 21v7m7-15v22m7-29v36m7-29v22m7-18v14m7-10v7"/></svg>
+<strong id="songName">拖入音频，或点击选择</strong><small>FLAC · MP3 · WAV · OGG　 /　8 秒至 15 分钟，最多 160 MB</small></label>
+<input id="track" class="visually" type="file" accept="audio/*,.flac,.ogg,.wav,.mp3,.m4a">
+<div id="player" hidden><audio id="audio" controls></audio></div>
+<p id="dep" class="muted">音频仅在本机分析，原文件保持不变。</p>
+<div class="row"><button id="analyze" class="primary" disabled>分析整曲</button><button id="demo" class="link">没有歌曲？试试内置样谱 →</button></div>
+</article>
+<article><h2>这次想打什么？</h2>
+<div class="formrow"><label>目标难度<select id="level"><option>MASTER 14</option><option>MASTER 13+</option><option>MASTER 13</option><option>MASTER 14+</option><option>Re:MASTER 14+</option><option>EXPERT 12</option><option>按音乐推荐</option></select></label>
+<label>范围<select id="scope"><option>原曲完整版</option><option>先试写 8–16 小节</option></select></label></div>
+<label>你喜欢的配置或风格<textarea id="brief" rows="3" placeholder="例如，主歌跟人声，副歌扫键转圈，最后一遍保留双星，少写同键纵连。"></textarea></label>
+<button id="makeBrief" class="secondary">生成给 AI 的写谱要求</button>
+<p class="muted">将要求和音频一起发给装有此技能的 AI，由它编写 maidata.txt。本页不调用外部 AI。</p>
+</article></div>
+<article id="plan" hidden></article>
+<article id="briefBox" hidden><h2>给 AI 的写谱要求</h2><textarea id="prompt" rows="8"></textarea><div class="row"><button id="copy" class="primary">复制要求</button><button id="saveBrief">保存为 TXT</button></div></article>
+</section>
+<section id="review" hidden>
+<div class="title"><div class="eyebrow">02　/　自制谱检查</div><h1>哪一拍让你赶手？</h1><p>贴入 simai 或打开谱面，点问题卡片回到原谱。修改保留在当前页面。</p></div>
+<div class="cols edit">
+<article><div class="row"><h2>谱面</h2><div><button id="example" class="link">样谱</button><button id="problem" class="link">故障示例</button><button id="open">打开 TXT</button></div></div>
+<input type="file" id="score" accept=".txt,.simai" hidden>
+<textarea id="source" rows="13" spellcheck="false" aria-label="simai 谱面" placeholder="粘贴 maidata.txt 或一段带 BPM、分音和结束标记 E 的 simai"></textarea>
+<div class="row"><select id="slot" aria-label="待查难度"><option value="">自动选难度</option></select><label class="check"><input type="checkbox" id="draft">带 L / R 手标</label></div>
+<div class="row controls"><button class="primary" id="check">检查谱面</button><button id="export" disabled>另存 simai</button><button id="report" disabled>导出报告</button><button id="rawSave" class="link">保存编辑稿</button></div>
+<div class="row"><button class="link" id="playAt" disabled>回听选中位置</button><button id="backAudio" class="link">选择配套音频 ↗</button></div>
+<div id="playerReview"></div><div id="askBox" hidden><label>发给 AI 的问题定位<textarea id="hint" rows="3"></textarea></label><button id="sendHint">复制问题描述</button> <small>请另附原谱</small></div><p class="muted" id="reviewInfo"></p><small>只检查当前难度。保存编辑稿会保留手标和未解决的问题。</small></article>
+<article id="results" aria-live="polite"><h2>检查结果</h2><div class="empty"><img src="/bear.svg" alt=""><h3>从一段现成的谱试起</h3><p>试试“故障示例”，看看同一只手来不及回位时怎么改。</p></div></article></div>
+</section>
+<section id="notes" hidden>
+<div class="title"><div class="eyebrow">03　/　试玩复盘</div><h1>把这次发现，留给下一张谱。</h1><p>保存复盘文件，下次导入后再查谱。仅复测过的记录参与匹配。</p></div>
+<div class="cols">
+<article><h2 id="noteHeading">写一条经验</h2>
+<label>遇到哪类配置时提醒我<select id="trigger"></select></label>
+<label>下次先检查什么<textarea id="advice" rows="3" maxlength="500" placeholder="例如，先看交互最后两键落在哪，再看下一组双押的位置。"></textarea></label>
+<label>怎么验证的<textarea id="evidence" rows="3" maxlength="500" placeholder="记录位置、改法、试玩或模拟结果，以及不适用的情况。"></textarea></label>
+<div class="row"><select id="state" aria-label="复测状态"><option value="pending">待验证</option><option value="retested">已复测</option><option value="rejected">反例推翻</option></select><button id="clearRecord" class="link">清空表单</button><button id="add" class="primary">加入本次复盘</button></div>
+<p class="muted">仅保存在本页。关闭前请导出 JSON，保留原始反馈和适用条件。</p></article>
+<article><div class="row"><h2>本次复盘</h2><button id="openLessons">导入 JSON</button><input hidden id="loadLessons" type="file" accept=".json"></div>
+<div id="records"></div><div class="row"><button id="saveLessons" disabled>导出 JSON</button><button id="goReview" class="link">带着经验查谱 →</button></div></article>
+</div></section>
+<footer>maimai-charting　 /　非官方写谱工具　 ·　仅本机处理　 ·　检查结果需结合实际试玩</footer>
+</main><script src="/app.js"></script></body></html>

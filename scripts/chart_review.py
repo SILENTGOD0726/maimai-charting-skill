@@ -19,6 +19,11 @@ SEGMENT = re.compile(r"(V[1-8]{2}|(?:pp|qq|[-<>^vpqszw])[1-8])(?:\[([^\[\]]+)\])
 CONTROL = re.compile(r"\(([^()]+)\)|\{([^{}]+)\}")
 LABEL = re.compile(r"([LR])(?:>([LR]))?:")
 EPS = 1e-8
+BLOCKING = frozenset({"hand_overlap", "cut_by_E", "no_tail_margin", "impossible_transfer", "duplicate_tap"})
+
+
+def blocks_export(report):
+    return any(flag["code"] in BLOCKING for flag in report["flags"])
 
 
 def number(text, *, zero=False):
@@ -101,7 +106,7 @@ def parse_track(start, text, bpm):
     return parts, specs[0][0], [d for _, d in specs]
 
 
-def parse_chart(body, first, draft):
+def parse_chart(body, first, draft, positions=None, line=1, column=1, pseudo_each=False):
     events, clean = [], []
     bpm = grid = None
     absolute = False
@@ -109,6 +114,13 @@ def parse_chart(body, first, draft):
     end = None
     cells = body.split(",")
     for cell, raw in enumerate(cells, 1):
+        if positions is not None:
+            leading = raw[:len(raw)-len(raw.lstrip())]
+            positions[cell] = dict(cell=cell, line=line + leading.count("\n"),
+                column=(1 if "\n" in leading else column) + len(leading.rsplit("\n", 1)[-1]),
+                cell_s=float(now))
+            line += raw.count("\n")
+            column = (1 if "\n" in raw else column) + len(raw.rsplit("\n", 1)[-1]) + 1
         token = "".join(raw.split())
         if not token and cell == len(cells):
             break
@@ -131,7 +143,12 @@ def parse_chart(body, first, draft):
                 continue
             if grid is None or (not absolute and bpm is None):
                 raise ValueError("explicit grid and applicable BPM required")
-            for item in token.split("/") if token else []:
+            groups = token.split(chr(96)) if pseudo_each else [token]
+            if len(groups) > 1 and not all(groups):
+                raise ValueError("empty pseudo EACH group")
+            for group_index, item in ((i, note) for i, g in enumerate(groups)
+                                      for note in (g.split("/") if token else [])):
+                delay = F(group_index, 1000)
                 hand = slide_hand = None
                 if draft:
                     label = LABEL.match(item)
@@ -148,10 +165,16 @@ def parse_chart(body, first, draft):
                             pad = "C"
                         actor = slide_hand if kind == "slide" and slide_hand else hand
                         events.append(dict(cell=cell, note=note, hand=actor, kind=kind,
-                                           pad=pad, start=float(start), end=float(finish), **kwargs))
+                                           pad=pad, start=float(start + delay), end=float(finish + delay), **kwargs))
 
                     tap = re.fullmatch(r"([1-8])(?:bx|xb|b|x|\${1,2})?|(" + TOUCH + r")f?", note)
                     hold = re.fullmatch(r"([1-8]|" + TOUCH + r")([bxhf]+)\[([^\[\]]+)\]", note)
+                    if not draft and not hold:
+                        # Plain files may use an instantaneous HOLD or a trailing BREAK.
+                        if re.fullmatch(r"([1-8]|" + TOUCH + r")[bxhf]*h[bxhf]*", note):
+                            hold = re.fullmatch(r"([1-8]|" + TOUCH + r")([bxhf]+)\[([^\[\]]+)\]", note+"[1280:1]")
+                        elif re.fullmatch(r"[1-8][xh]+\[[^\[\]]+\]b", note):
+                            hold = re.fullmatch(r"([1-8])([xh]+)\[([^\[\]]+)\]b", note)
                     slide = re.fullmatch(r"([1-8])(?:bx|xb|b|x|@)?([-<>^vpqsVzw].*)", note)
                     if slide_hand and not slide:
                         raise ValueError("a second hand label requires a slide")
@@ -187,8 +210,10 @@ def parse_chart(body, first, draft):
             now += grid if absolute else 240 / (bpm * grid)
         except ValueError as exc:
             raise ValueError(f"cell {cell}: {exc}") from exc
-    if end is None or not events:
-        raise ValueError("need notes and a standalone E")
+    if end is None:
+        raise ValueError("missing standalone E at chart end; check tail duration before adding it")
+    if not events:
+        raise ValueError("no notes in selected chart")
     return sorted(events, key=lambda p: p["start"]), float(end), ",".join(clean)
 
 
@@ -211,7 +236,9 @@ def transfers(events):
             a, b = prior.get("target", prior["pad"]), p["pad"]
             gap = p["start"] - prior["end"]
             distance = None
-            if a.isdigit() and b.isdigit():
+            if (a == "C" and b.isdigit()) or (b == "C" and a.isdigit()):
+                distance = 1.0
+            elif a.isdigit() and b.isdigit():
                 distance = 2 * math.sin(abs(int(a) - int(b)) * math.pi / 8)
             result.append(dict(hand=hand, cells=[prior["cell"], p["cell"]], pads=[a, b],
                                time=p["start"], gap_s=gap, chord_R=distance))
@@ -256,8 +283,12 @@ def review(events, end, repeat_ms):
         for p in hits:
             pad = p["pad"]
             prior = previous.get(pad)
-            if prior and t - prior["end"] <= repeat_ms / 1000 + EPS:
+            if (prior and prior["kind"] == p["kind"] == "tap"
+                    and prior["start"] == t):
+                flag("duplicate_tap", t, [prior, p])
+            elif prior and t - prior["end"] <= repeat_ms / 1000 + EPS:
                 flag("repeat_or_overlap", t, [prior, p])
+                flags[-1]["gap_s"] = t - prior["end"]
             previous[pad] = p
             for slide in available:
                 if pad == slide["pad"] and p["kind"] in ("tap", "head"):
@@ -323,7 +354,9 @@ def window_summary(events, start, end, *, by_hand=True):
 
 
 def run(text, draft=False, repeat_ms=200, geometry=None, difficulty=None, window=None,
-        compare=None, cues=None):
+        compare=None, cues=None, pseudo_each=False):
+    if pseudo_each and draft:
+        raise ValueError("pseudo EACH is read-only")
     text = text.lstrip("\ufeff")
     charts, issues = sections(text)
     if issues:
@@ -340,7 +373,16 @@ def run(text, draft=False, repeat_ms=200, geometry=None, difficulty=None, window
     first = number(raw_first.removeprefix("-"), zero=True) * (-1 if raw_first.startswith("-") else 1)
     if draft and re.search(r"[LR]\s*[>:]\s+|[LR]\s+[>:]", body):
         raise ValueError("write hand labels next to notes, e.g. L:8")
-    events, end, plain = parse_chart(body, first, draft)
+    base = 0 if name == "chart" else next(m.start(2) for m in FIELD.finditer(text) if m[1] == name)
+    positions = {}
+    comment_lines = []
+    if not draft:
+        def mask_comment(m):
+            comment_lines.append(text.count("\n", 0, base + m.start()) + 1)
+            return " " * len(m[0])
+        body = re.sub(r"(?m)^[ \t]*\|\|[^\r\n]*", mask_comment, body)
+    events, end, plain = parse_chart(body, first, draft, positions,
+        text.count("\n", 0, base) + 1, base - text.rfind("\n", 0, base), pseudo_each=pseudo_each)
     if draft:
         replay, replay_end, _ = parse_chart(plain, first, False)
         if replay_end != end or [dict(p, hand=None) for p in events] != replay:
@@ -349,7 +391,7 @@ def run(text, draft=False, repeat_ms=200, geometry=None, difficulty=None, window
     if geometry:
         from path_review import inspect_paths
         flags.extend(inspect_paths(events, geometry))
-    output = plain if name == "chart" else text
+    output = plain if draft and name == "chart" else text
     if name != "chart" and draft:
         start = next(m.start(2) for m in FIELD.finditer(text) if m[1] == name)
         output = text[:start] + plain + text[start + len(body):]
@@ -357,19 +399,34 @@ def run(text, draft=False, repeat_ms=200, geometry=None, difficulty=None, window
     if errors:
         raise ValueError(str(errors))
     moves = transfers(events)
+    blocked_moves = set()
     for move in moves:
+        if move["gap_s"] == 0 and move["chord_R"] is not None and (
+                move["chord_R"] >= 1.4 or "C" in move["pads"]):
+            blocked_moves.add((move["time"], tuple(move["cells"])))
+            flags.append(dict(code="impossible_transfer", **move))
         if move["gap_s"] <= 0 or move["chord_R"] is None:
             continue
         if move["chord_R"] >= 1.4 and move["gap_s"] <= repeat_ms / 1000 + EPS:
             flags.append(dict(code="short_transfer", **move))
-    report = dict(chart=name, first=float(first), first_assumed="first" not in fields,
+    flags = [f for f in flags if f["code"] != "zero_transfer" or
+             (f["time"], tuple(f["cells"])) not in blocked_moves]
+    for issue in flags:
+        issue["source"] = [positions[cell] for cell in dict.fromkeys(issue["cells"])]
+    report = dict(chart=name, source_cells={p["cell"]: positions[p["cell"]] for p in events},
+                  first=float(first), first_assumed="first" not in fields,
                   terminator=end, last_action=max(p["end"] for p in events),
                   hands_labelled=draft, geometry="sampled" if geometry else "not_checked",
                   repeat_ms=repeat_ms, flags=flags, task_free_intervals=gaps, events=events,
                   transfers=moves)
     if not draft:
+        report["comment_lines"] = comment_lines
+        report["pseudo_each_cells"] = [i for i,c in enumerate(body.split(","), 1) if chr(96) in c]
+        report["instant_hold_cells"] = sorted({p["cell"] for p in events
+            if p["kind"] == "hold" and "[" not in p["note"]})
         report["alternate_break_cells"] = sorted({p["cell"] for p in events
-            if p["kind"] == "slide" and re.search(r"[1-8]b\[", p["note"])})
+            if (p["kind"] == "hold" and p["note"].endswith("]b")) or
+            p["kind"] == "slide" and re.search(r"[1-8]b\[", p["note"])})
     for name, bounds in (("window", window), ("second_window", compare)):
         if bounds is None:
             continue
@@ -389,6 +446,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("file", type=Path)
     ap.add_argument("--draft", action="store_true")
+    ap.add_argument("--pseudo-each", action="store_true", help="read-only 1 ms simai pseudo EACH")
     ap.add_argument("--export", type=Path, help="new simai file; requires --draft")
     ap.add_argument("--difficulty", type=int)
     ap.add_argument("--repeat-ms", type=int, default=200)
@@ -397,6 +455,7 @@ def main():
                     help="second aligned phrase with the same duration as --window")
     ap.add_argument("--cue", type=float, nargs="+", help="selected musical landmarks in seconds")
     ap.add_argument("--audio", type=Path, help="local music for --window; needs FFmpeg, NumPy and SciPy")
+    ap.add_argument("--lessons", type=Path, help="match local, reviewed project lessons to this chart")
     ap.add_argument("--geometry", type=Path, help="trusted local MaiMuriDX source directory")
     args = ap.parse_args()
     if args.repeat_ms < 0 or (args.export and not args.draft):
@@ -404,11 +463,14 @@ def main():
     try:
         report, output = run(args.file.read_text(encoding="utf-8-sig"), args.draft,
                              args.repeat_ms, args.geometry, args.difficulty, args.window,
-                             args.compare, args.cue)
+                             args.compare, args.cue, pseudo_each=args.pseudo_each)
+        if args.lessons:
+            from project_lessons import match_lessons
+            report["lessons"] = match_lessons(report, args.lessons)
         if args.audio:
             from audio_review import inspect_audio
             report["audio"] = inspect_audio(args.audio, report, args.cue)
-        blocked = any(f["code"] in ("hand_overlap", "cut_by_E", "no_tail_margin") for f in report["flags"])
+        blocked = blocks_export(report)
         if args.export and not blocked:
             with args.export.open("x", encoding="utf-8", newline="\n") as fp:
                 fp.write(output)
