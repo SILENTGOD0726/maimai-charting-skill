@@ -89,7 +89,7 @@ def match_rows(report, rows):
         code = row["trigger"]
         if row["status"] != "retested":
             skipped.append(row["id"])
-        elif (code.startswith("path_") and report["geometry"] != "sampled" or
+        elif (code.startswith("path_") and report["geometry"] != "sampled" and not evidence[code] or
               code in {"hand_overlap", "short_transfer", "zero_transfer", "impossible_transfer"} and not report["hands_labelled"]):
             missing.append(row["id"])
         elif evidence[code]:

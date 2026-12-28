@@ -1,0 +1,9 @@
+{
+  "slot": "inote_5",
+  "phrases": [
+    {"name":"先教双星","start":0,"end":2,"cues":[{"time":0.5,"action":"launch"},{"time":1,"action":"tail"}]},
+    {"name":"扫键转圈","start":2,"end":4,"gesture":"turn","cues":[{"time":3.5,"action":"pair"}]},
+    {"name":"留白","start":3,"end":3.5,"rest":true},
+    {"name":"改成交互","start":8,"end":10,"return_of":"扫键转圈","cues":[{"time":9.5,"action":"break"}]}
+  ]
+}

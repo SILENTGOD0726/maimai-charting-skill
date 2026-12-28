@@ -9,6 +9,26 @@ from chart_review import run
 
 
 class MusicReviewTest(unittest.TestCase):
+    def test_return_keeps_only_the_transposed_notes_separate(self):
+        d=run("(120){4}1-3[4:1],,,5,2-4[4:1],,7,6b,,,E",
+              window=(0,2),compare=(2,4))[0]["comparison"]
+        self.assertEqual(d["position_only_offsets_s"],[0])
+        self.assertEqual(d["changed_action_offsets_s"],[1.5])
+        self.assertEqual(d["second_only_offsets_s"],[1])
+        for token in ("2p4[4:1]","2-5[4:1]","2-4[4:2]","2-4[4:1]b"):
+            d=run("(120){4}1-3[4:1],,,,"+token+",,,,,E",
+                  window=(0,2),compare=(2,4))[0]["comparison"]
+            self.assertEqual(d["changed_action_offsets_s"],[0],token)
+
+    def test_export_keeps_trailing_fields_separate(self):
+        for ending in ("E,\n","E,  \n\n","E\n","E,\r\n"):
+            src="&title=test\n&inote_5=(120){4}L:5,,, "+ending+"&des=Tester\n"
+            draft,plain=run(src,draft=True)
+            self.assertEqual(plain,src.replace("L:",""))
+            replay=run(plain)[0]
+            self.assertEqual(replay["terminator"],draft["terminator"])
+            self.assertEqual(replay["events"],[dict(e,hand=None) for e in draft["events"]])
+
     def test_reprise_and_deliberate_pause(self):
         draft = (ROOT / "assets/reprise.draft.txt").read_text(encoding="utf-8")
         report, plain = run(draft, draft=True, window=(0, 8), compare=(8, 16),

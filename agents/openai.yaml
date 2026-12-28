@@ -1,4 +1,4 @@
 interface:
   display_name: "舞萌 DX 写谱助手"
   short_description: "上传音频生成整曲谱面，检查自制谱的取音与手顺，从试玩反馈中持续改进"
-  default_prompt: "请用 $maimai-charting 按我的要求从音频写谱、检查已有谱面或复盘试玩反馈，说明实际检查结果和待验证项。"
+  default_prompt: "请用 $maimai-charting 为我上传的歌曲写出完整的 maidata.txt。有想法时沿用我的思路，只有音频时请自行构思、选难度并完成验证。若我明确要求查谱或复盘，则只做指定任务。"

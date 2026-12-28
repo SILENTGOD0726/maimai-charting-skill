@@ -70,6 +70,18 @@ class Planning(unittest.TestCase):
             self.assertFalse(result["tempo_candidates"])
             self.assertIn("insufficient_onsets", result["warnings"])
 
+    def test_repeated_rhythm_without_claiming_a_chorus(self):
+        from audio_plan import listening_pairs
+        shape = np.zeros(800)
+        shape[[0,50,100,125,200,375,400,450,675,750]]=1
+        x = np.r_[shape,np.zeros(800),shape*.7]
+        pairs = listening_pairs(x,x*x,0,.5)
+        self.assertEqual((pairs[0]["a_s"],pairs[0]["b_s"]),(0.,16.))
+        self.assertAlmostEqual(pairs[0]["level_change_db"],-3.1,places=1)
+        x = np.zeros(2400)
+        x[::50]=1
+        self.assertEqual(listening_pairs(x,x,0,.5),[])
+
     def test_validation(self):
         samples = self.impulses(seconds=10)
         for bpm, anchor in [(None, 0), (0, None), (float("nan"), None),

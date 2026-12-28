@@ -12,6 +12,7 @@ from fractions import Fraction as F
 from pathlib import Path
 
 from quick_lint import FIELD, lint, sections
+from phrase_review import experience
 from music_review import add_window_details, compare_phrases, cue_map
 
 TOUCH = r"(?:[ABDE][1-8]|C[12]?)"
@@ -123,6 +124,9 @@ def parse_chart(body, first, draft, positions=None, line=1, column=1, pseudo_eac
             column = (1 if "\n" in raw else column) + len(raw.rsplit("\n", 1)[-1]) + 1
         token = "".join(raw.split())
         if not token and cell == len(cells):
+            # The last comma may own the newline separating E from &des.
+            # Losing it would join two metadata fields in the exported file.
+            clean.append(raw)
             break
         if end is not None:
             raise ValueError(f"cell {cell}: content after E")
@@ -395,6 +399,8 @@ def run(text, draft=False, repeat_ms=200, geometry=None, difficulty=None, window
     if name != "chart" and draft:
         start = next(m.start(2) for m in FIELD.finditer(text) if m[1] == name)
         output = text[:start] + plain + text[start + len(body):]
+        if sections(output) != ([(name, plain)], []):
+            raise ValueError("export changed chart boundaries or metadata")
     errors = lint(plain)
     if errors:
         raise ValueError(str(errors))
@@ -439,6 +445,7 @@ def run(text, draft=False, repeat_ms=200, geometry=None, difficulty=None, window
         report["comparison"] = compare_phrases(events, window, compare)
     if cues is not None:
         report["cues"] = cue_map(events, cues, float(first), end)
+    report["experience"] = experience(events,float(first),end)
     return report, output
 
 

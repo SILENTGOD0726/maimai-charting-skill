@@ -36,6 +36,7 @@ python scripts/chart_review.py assets/reprise.draft.txt --draft --window 0 8 --c
 - 两个窗口均为左闭右开，用已校准的音频秒数。先找相同的乐句起点，选等长片段，避开恰好位于四舍五入边界的输入。不同速度或不等长的乐句请分别按拍对齐后分析。
 - `attack_instants` 合并同刻输入，`new_inputs` 逐音符计数。`simultaneous_instants` 是有多个输入的时刻数。`starts_by_kind` 中 head 指星头，slide 指实际开始移动，两者可落在不同窗口。长按和滑动跨过窗口末端会出现在 `carry_out_cells`。
 - `comparison` 列出两句共同、独有和同刻记法发生变化的位置，全部相对于各自窗口起点。允许 1 毫秒的秒数舍入误差。写法不同也会触发记法变化，需回看具体节奏与手顺。
+- `changed_action_offsets_s` 比较音符种类、标记、实际时值、等待、相对轨迹和同时输入组成。`position_only_offsets_s` 记录上述特征相同但起点键位不同的时刻。对照不依赖手标，不能证明实际换手或轨迹完全等价。`experience.turns` 按连续串统计，`turn_runs` 另列每串键数和八键组数。`moving_taps` 只计严格落在滑动内部的 TAP 时刻，`touch_clusters` 合并同刻多个 TOUCH，均需另验实际感应。
 - `--cue` 接受已知音乐标记的绝对秒数。`coincident` 给出同刻输入、启动、到尾和松手，`continuing` 显示仍在持续的动作。两栏均空时检查留白是否有意。相差超过 1 毫秒时不会归为同刻，这个精度仅用于对照已标好的时间。程序不听音，也不替用户移动谱面。
 - 普通谱研究额外识别末段时值前的 BREAK 写法，如 `1-4b[4:1]`，在 `alternate_break_cells` 标出并保留原文。新草稿仍使用 `1-4[4:1]b`。不明确的扩展交给匹配的解析器。
 

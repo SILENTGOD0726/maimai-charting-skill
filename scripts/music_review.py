@@ -18,12 +18,37 @@ def fingerprint(group):
     return sorted((e["kind"], e["pad"], e["note"]) for e in group)
 
 
+def motion_fingerprint(group, routes):
+    """Ignore absolute pad numbers. Keep duration, gesture and relative path. Hand labels are optional."""
+    def motion(e):
+        note = e["note"]
+        zone = "" if e["pad"].isdigit() else e["pad"][0]
+        tracks = []
+        if e["kind"] == "head":
+            for s in routes[(e["cell"], note)]:
+                # Simai angle brackets depend on the start side. Preserve their
+                # notation here, without claiming equivalence of actual geometry.
+                path = tuple("".join(str((int(c)-int(part[0]))%8) if c.isdigit() else c
+                                     for c in part[1:]) for part in s["parts"])
+                tracks.append((round(s["start"]-e["start"], 5), path,
+                               tuple(round(x, 5) for x in s["lengths"])))
+        marks = "".join(c for c in note if c in "bx$f@")
+        return (e["kind"], zone, marks, e["kind"]=="head" and note.endswith("b"),
+                round(e["end"]-e["start"], 5), tuple(sorted(tracks)))
+    return sorted(map(motion, group))
+
+
 def compare_phrases(events, first, second):
     """Compare the same span in seconds. Report transcribed changes without scoring them."""
     if abs((first[1] - first[0]) - (second[1] - second[0])) > ROUNDING + 1e-9:
         raise ValueError("compare equal durations only; align tempo changes separately")
     a, b = (group_attacks(events, *window) for window in (first, second))
     shared, altered, only_a, only_b = [], [], [], []
+    changed, moved = [], []
+    routes = defaultdict(list)
+    for e in events:
+        if e["kind"] == "slide":
+            routes[(e["cell"], e["note"])].append(e)
     left, right = sorted(a), sorted(b)
     i = j = 0
     while i < len(left) and j < len(right):
@@ -32,6 +57,10 @@ def compare_phrases(events, first, second):
             shared.append(x)
             if fingerprint(a[x]) != fingerprint(b[y]):
                 altered.append(x)
+            if motion_fingerprint(a[x], routes) != motion_fingerprint(b[y], routes):
+                changed.append(x)
+            elif sorted(e["pad"] for e in a[x]) != sorted(e["pad"] for e in b[y]):
+                moved.append(x)
             i += 1
             j += 1
         elif x < y:
@@ -43,6 +72,7 @@ def compare_phrases(events, first, second):
     only_a.extend(left[i:])
     only_b.extend(right[j:])
     return dict(shared_offsets_s=shared, changed_notation_offsets_s=altered,
+                changed_action_offsets_s=changed, position_only_offsets_s=moved,
                 first_only_offsets_s=only_a, second_only_offsets_s=only_b)
 
 

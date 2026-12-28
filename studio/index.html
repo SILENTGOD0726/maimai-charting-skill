@@ -5,7 +5,7 @@
 <link rel="icon" href="/bear.svg"><link rel="stylesheet" href="/ui.css">
 <title>舞萌写谱室 · maimai-charting</title></head>
 <body>
-<header><div class="wrap row"><div class="brand"><i></i>舞萌写谱室 <small>v2.5</small></div>
+<header><div class="wrap row"><div class="brand"><i></i>舞萌写谱室 <small>v2.7</small></div>
 <nav aria-label="主要功能"><button data-tab="music" class="active">音频起谱</button><button data-tab="review">自制谱检查</button><button data-tab="notes">试玩复盘</button></nav>
 <div class="row"><span id="status">本机运行</span><button id="quit" class="link">退出</button></div></div></header>
 <main class="wrap">
@@ -13,8 +13,8 @@
 <section id="music">
 <div class="hero">
 <div><div class="eyebrow">01　/　音频起谱</div>
-<h1>想把哪首歌，<br>写成下一张<span>紫谱？</span></h1>
-<p>先找准拍子和段落，再把你想打的配置交给 AI。</p></div>
+<h1>把喜欢的歌，<br>写成<span>想再打一遍的谱。</span></h1>
+<p>用 AI 创作？在装有技能的对话里直接发歌，有想法就一起说。<br>这里可以离线起稿、回听和查谱，无需账号或 API。</p></div>
 <div class="illustration"><div class="disk"></div><img src="/bear.svg" alt="挥手的迪拉熊"><b>✦</b><i>✦</i></div>
 </div>
 <div class="cols">
@@ -24,17 +24,37 @@
 <input id="track" class="visually" type="file" accept="audio/*,.flac,.ogg,.wav,.mp3,.m4a">
 <div id="player" hidden><audio id="audio" controls></audio></div>
 <p id="dep" class="muted">音频仅在本机分析，原文件保持不变。</p>
-<div class="row"><button id="analyze" class="primary" disabled>分析整曲</button><button id="demo" class="link">没有歌曲？试试内置样谱 →</button></div>
+<div class="row"><button id="quick" class="primary" disabled>帮我选难度并起稿</button><button id="analyze" disabled>分析整曲</button></div>
+<p id="quickNote" class="muted">只选歌也能开始。想自己定难度，请用「本地生成并检查初稿」。</p>
+<div class="project-tools"><div class="row"><strong>歌曲项目</strong><div><button id="saveProject" disabled>保存项目</button> <button id="loadProject" disabled>恢复项目</button></div></div>
+<input type="file" id="projectFile" accept=".json" hidden>
+<small id="projectStatus" aria-live="polite">保存设置、初稿、编辑内容和复盘。恢复时先选原音频。</small></div>
+<button id="demo" class="link">没有歌曲？试试内置样谱 →</button>
 </article>
-<article><h2>这次想打什么？</h2>
-<div class="formrow"><label>目标难度<select id="level"><option>MASTER 14</option><option>MASTER 13+</option><option>MASTER 13</option><option>MASTER 14+</option><option>Re:MASTER 14+</option><option>EXPERT 12</option><option>按音乐推荐</option></select></label>
-<label>范围<select id="scope"><option>原曲完整版</option><option>先试写 8–16 小节</option></select></label></div>
-<label>你喜欢的配置或风格<textarea id="brief" rows="3" placeholder="例如，主歌跟人声，副歌扫键转圈，最后一遍保留双星，少写同键纵连。"></textarea></label>
-<button id="makeBrief" class="secondary">生成给 AI 的写谱要求</button>
-<p class="muted">将要求和音频一起发给装有此技能的 AI，由它编写 maidata.txt。本页不调用外部 AI。</p>
+<article><div class="row"><h2>选难度，可多选</h2><button id="five" class="link">常规五谱</button></div>
+<div id="targets"></div>
+<div class="formrow"><label>范围<select id="scope"><option value="full">原曲完整版</option><option value="auto">自动选 8 小节</option><option value="custom">指定起点试写 8 小节</option><option value="start">从开头试写 8 小节</option></select></label>
+<label id="singleLevel">目标等级<select id="level"><option value="">暂不标级</option></select></label></div>
+<div id="trialControl" hidden><div class="row"><label>试写起点（秒）<input id="startS" type="number" min="0" step="any" placeholder="如 45.5"></label><button id="useTime" class="link">取当前播放位置</button></div>
+<small>从该位置或之后的第一个正拍开始。时间与原曲一致，无需切音频。</small></div>
+<div id="levels" hidden></div>
+<div class="formrow"><label>BPM<input type="number" id="tempo" placeholder="自动估计" min="30" max="360" step="any"></label>
+<label>一个正拍拍点（秒）<input type="number" id="anchor" placeholder="自动估计" min="0" step="any"></label></div>
+<div class="formrow"><label>想打什么手感<select id="style"><option value="balanced">均衡 · 收放和重音</option><option value="rhythm">敲击 · 少滑星</option><option value="flow">流动 · 多留延音</option></select></label>
+<label>双手休息区间（秒）<input id="rests" type="text" placeholder="如 32–34, 68–69" maxlength="420"></label></div>
+<div class="row"><label class="check"><input type="checkbox" id="noSlides"> 不写滑星</label>
+<label>原曲结尾留白 <input id="endRest" type="number" min="0" step="0.1" value="0" style="width:65px"> 秒</label></div>
+<button id="compose" class="primary" disabled>本地生成并检查初稿</button>
+<p class="muted">跟着重音、明暗和疏密变化排动作。先回听再定拍，变速曲需分段校准。等级是创作目标，成谱请试玩。</p>
+<details id="ideas"><summary>有自己的想法？填写创意或应用要求</summary>
+<label>你喜欢的配置或风格<textarea id="brief" rows="3" maxlength="20000" placeholder="例如，主歌跟人声，副歌扫键转圈，最后一遍保留双星，少写同键纵连。"></textarea></label>
+<div id="ideaPreview" class="fine" aria-live="polite">例如「72 到 84 秒完全休息，全曲不写滑星」。先确认识别结果，再应用到本地初稿。</div>
+<div class="row"><button id="applyIdea" class="primary" disabled>应用到本地设置</button><button id="makeBrief" class="secondary">整理给 AI</button></div>
+<p class="muted">这里只应用确认过的明确要求。声部、情绪和动作设计请直接交给装有技能的 AI，网页不会调用 AI。</p></details>
 </article></div>
-<article id="plan" hidden></article>
-<article id="briefBox" hidden><h2>给 AI 的写谱要求</h2><textarea id="prompt" rows="8"></textarea><div class="row"><button id="copy" class="primary">复制要求</button><button id="saveBrief">保存为 TXT</button></div></article>
+<article id="generated" hidden></article>
+<article id="history" hidden><h2>上一份初稿</h2><div id="recent"></div><small>保留最近两次生成结果。切歌或关闭前请保存项目，编辑稿会一起保存。</small></article><article id="plan" hidden></article>
+<article id="briefBox" hidden><h2>给 AI 的写谱要求</h2><textarea id="prompt" rows="8" maxlength="100000"></textarea><div class="row"><button id="copy" class="primary">复制要求</button><button id="saveBrief">保存为 TXT</button></div></article>
 </section>
 <section id="review" hidden>
 <div class="title"><div class="eyebrow">02　/　自制谱检查</div><h1>哪一拍让你赶手？</h1><p>贴入 simai 或打开谱面，点问题卡片回到原谱。修改保留在当前页面。</p></div>
@@ -43,9 +63,10 @@
 <input type="file" id="score" accept=".txt,.simai" hidden>
 <textarea id="source" rows="13" spellcheck="false" aria-label="simai 谱面" placeholder="粘贴 maidata.txt 或一段带 BPM、分音和结束标记 E 的 simai"></textarea>
 <div class="row"><select id="slot" aria-label="待查难度"><option value="">自动选难度</option></select><label class="check"><input type="checkbox" id="draft">带 L / R 手标</label></div>
-<div class="row controls"><button class="primary" id="check">检查谱面</button><button id="export" disabled>另存 simai</button><button id="report" disabled>导出报告</button><button id="rawSave" class="link">保存编辑稿</button></div>
-<div class="row"><button class="link" id="playAt" disabled>回听选中位置</button><button id="backAudio" class="link">选择配套音频 ↗</button></div>
-<div id="playerReview"></div><div id="askBox" hidden><label>发给 AI 的问题定位<textarea id="hint" rows="3"></textarea></label><button id="sendHint">复制问题描述</button> <small>请另附原谱</small></div><p class="muted" id="reviewInfo"></p><small>只检查当前难度。保存编辑稿会保留手标和未解决的问题。</small></article>
+<div class="row controls"><button class="primary" id="check">检查谱面</button><button id="checkAll">检查全部难度</button><button id="export" disabled>另存 simai</button><button id="report" disabled>导出报告</button><button id="rawSave" class="link">保存编辑稿</button></div>
+<p id="coverage" hidden></p><div id="selectionInfo" class="muted" aria-live="polite">单谱检查后，点一个音符或选中一段谱面回听。</div>
+<div class="row"><button class="link" id="playAt" disabled>回听选中位置</button><button id="loopAt" disabled aria-pressed="false">循环选段</button><button id="backAudio" class="link">选择配套音频 ↗</button></div>
+<div id="playerReview"></div><div id="askBox" hidden><label>发给 AI 的问题定位<textarea id="hint" rows="3"></textarea></label><button id="sendHint">复制问题描述</button> <small>请另附原谱</small></div><p class="muted" id="reviewInfo"></p><small>多难度整包需全部检查通过再导出。保存编辑稿会保留手标和未解决的问题。</small></article>
 <article id="results" aria-live="polite"><h2>检查结果</h2><div class="empty"><img src="/bear.svg" alt=""><h3>从一段现成的谱试起</h3><p>试试“故障示例”，看看同一只手来不及回位时怎么改。</p></div></article></div>
 </section>
 <section id="notes" hidden>
@@ -61,4 +82,4 @@
 <div id="records"></div><div class="row"><button id="saveLessons" disabled>导出 JSON</button><button id="goReview" class="link">带着经验查谱 →</button></div></article>
 </div></section>
 <footer>maimai-charting　 /　非官方写谱工具　 ·　仅本机处理　 ·　检查结果需结合实际试玩</footer>
-</main><script src="/app.js"></script></body></html>
+</main><script src="/signal.js"></script><script src="/app.js"></script></body></html>

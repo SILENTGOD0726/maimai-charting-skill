@@ -76,6 +76,53 @@ def phase(x, bpm):
     return (int(hist.argmax())*period/n + 1/FPS) % period, float(hist.max()/hist.mean())
 
 
+def listening_pairs(x, energy, origin, beat):
+    """Find non-overlapping 16-beat rhythmic returns for A/B listening, not section labels."""
+    import numpy as np
+    width = 16*beat
+    duration = len(x)/FPS
+    starts = np.arange(origin % width, duration, width/2)
+    starts = starts[starts+width<=duration+1e-6]
+    if len(starts)<2:
+        return []
+    patterns, valid, db = [], [], []
+    for a in starts:
+        edges = np.rint((a+np.arange(65)*beat/4)*FPS).astype(int)
+        start,end = edges[0],edges[-1]
+        # Place each onset in its nearest sixteenth, including the pickup tolerance.
+        centres = np.clip(np.rint((a+(np.arange(65)-.5)*beat/4)*FPS).astype(int),0,len(x))
+        v = np.array([x[i:j].max(initial=0) for i,j in zip(centres,centres[1:])])
+        if np.count_nonzero(v>max(1e-6,v.max()*.25))<5:
+            continue
+        # A steady four-on-the-floor pulse alone is not a recurring motif.
+        v = v.reshape(16,4)
+        v = (v-v.mean(axis=0)).ravel()
+        norm = np.linalg.norm(v)
+        if norm<max(1e-6,float(x.max())*.35):
+            continue
+        patterns.append(v/norm)
+        valid.append(float(a))
+        db.append(10*math.log10(max(1e-12,float(energy[start:end].mean()))))
+    if len(valid)<2:
+        return []
+    matrix = np.array(patterns)
+    similarity = matrix@matrix.T
+    options = []
+    for i,j in zip(*np.where(np.triu(similarity,1)>=.65)):
+        if valid[j]-valid[i]>=width-1e-6:
+            options.append((float(similarity[i,j]),int(i),int(j)))
+    result,used = [],[]
+    for score,i,j in sorted(options,reverse=True):
+        if any(abs(valid[k]-u)<width*.75 for u in used for k in (i,j)):
+            continue
+        used.extend([valid[i],valid[j]])
+        result.append(dict(a_s=round(valid[i],6),b_s=round(valid[j],6),
+            length_s=round(width,6),rhythm_similarity=round(score,3),level_change_db=round(db[j]-db[i],2)))
+        if len(result)==4:
+            break
+    return result
+
+
 def analyze(samples, bpm=None, anchor=None):
     import numpy as np
     from scipy.signal import find_peaks
@@ -90,7 +137,7 @@ def analyze(samples, bpm=None, anchor=None):
     x, energy = features(samples)
     peaks = find_peaks(x, distance=5, height=max(1e-5, float(x.mean())))[0]
     result = dict(duration_s=round(duration, 6), tempo_candidates=[], grid=None,
-                  checkpoints=[], spans=[], warnings=[])
+                  checkpoints=[], spans=[], listening_pairs=[], warnings=[])
     if len(peaks) < 8 or energy.max() < 1e-10:
         result["warnings"].append("insufficient_onsets")
         return result
@@ -136,6 +183,8 @@ def analyze(samples, bpm=None, anchor=None):
         result["warnings"].append("possible_offbeat_accent")
     if any(d is None or abs(d) > 45 for d in offsets):
         result["warnings"].append("check_alignment_or_tempo_changes")
+    if "local_tempo_disagreement" not in result["warnings"]:
+        result["listening_pairs"] = listening_pairs(x,energy,origin,beat)
     # Keep the pickup before an explicit anchor and the incomplete final group.
     step = beat*32
     first = origin % step

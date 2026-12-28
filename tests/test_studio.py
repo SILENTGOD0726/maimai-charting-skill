@@ -17,6 +17,50 @@ from studio import StudioServer, inspect_score
 
 
 class UserExperience(unittest.TestCase):
+    def test_offline_crossings_and_centre_without_external_libraries(self):
+        cases=[("1-5[4:1]/3-7[4:1],,,,,E","path_pair"),
+               ("1-5[4:1],,,C,,,,E","path_contact"),
+               ("Ch[2:1]/1-5[4:1],,,,,E","path_contact")]
+        for body,code in cases:
+            r=inspect_score(dict(text="(160){8}"+body))
+            f=next(f for f in r["flags"] if f["code"]==code)
+            self.assertEqual(r["geometry"],"straight_only")
+            self.assertAlmostEqual(f["time"],.5625)
+            self.assertEqual(f["level"],"risk")
+            self.assertFalse(r["blocked"])
+
+    def test_offline_straight_check_avoids_unrelated_contacts(self):
+        for text in ["1-4[4:1]/8-5[4:1],,,,,E","1-5[4:1],,,7,,,,E",
+                     "1-5[4:1],,,6,,C,,,E","1-5[4:1],,3-7[4:1],,,,,E"]:
+            r=inspect_score(dict(text="(160){8}"+text))
+            self.assertFalse(any(f["code"].startswith("path_") for f in r["flags"]))
+
+    def test_shared_tail_is_not_a_crossing(self):
+        r=inspect_score(dict(text="(120){16}1-5[4:1]/3-5[4:1],,,,,,,,,,E"))
+        self.assertEqual([(f["code"],f["time"]) for f in r["flags"]],[("near_tail",1.)])
+
+    def test_centre_boundary_is_symmetric_in_all_directions(self):
+        for pad in range(1,9):
+            for wait in (".535",".465"):
+                s=f"(120){{16}}{pad}-{(pad+3)%8+1}[0{wait}##0.5],,,,,,C,,,,E"
+                self.assertIn("path_contact",[f["code"] for f in inspect_score(dict(text=s))["flags"]])
+
+    def test_straight_risk_can_reuse_a_matching_lesson(self):
+        lesson=dict(id="cue",trigger="path_contact",status="retested",
+                    check="核对中心",evidence="交点回看")
+        r=inspect_score(dict(text="(160){8}1-5[4:1],,,C,,,,E",lessons=[lesson]))
+        self.assertEqual(len(r["lessons"]["matches"]),1)
+        self.assertFalse(r["lessons"]["unavailable"])
+
+    def test_exported_lessons_fit_the_reimport_limit(self):
+        from studio_core import validate_records
+        rows=[dict(id="item-"+str(i),trigger="short_transfer",status="retested",
+                   check="测"*500,evidence="据"*500) for i in range(82)]
+        self.assertGreater(len(json.dumps(rows,ensure_ascii=False,indent=2).encode()),256000)
+        with self.assertRaisesRegex(ValueError,"256000"):
+            validate_records(rows)
+        self.assertEqual(validate_records(rows[:80]),rows[:80])
+
     def test_zero_time_flight_blocks_both_interfaces(self):
         src = "(120){4}L:1h[4:1],L:5,,E"
         r = inspect_score(dict(text=src, draft=True))
