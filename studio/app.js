@@ -51,8 +51,16 @@ function save(name,body,type='text/plain'){
   a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
 }
 function jsonSave(name,data){save(name,JSON.stringify(data,null,2),'application/json')}
-function warnLeave(){return (projectDirty||dirty||changed||$('evidence').value.trim()||$('advice').value.trim())&&!confirm('尚有未保存的项目、谱面修改或复盘记录。确定放弃并退出吗？')}
-window.addEventListener('beforeunload',e=>{if(projectDirty||changed||dirty||$('advice')?.value.trim()||$('evidence')?.value.trim()){e.preventDefault();e.returnValue=''}});
+let savedForm;
+function practiceForm(){
+  return {advice:$('advice').value,evidence:$('evidence').value,state:$('state').value,
+    trigger:$('trigger').value,editing};
+}
+function hasUnsaved(){
+  return $('advice')&&(projectDirty||dirty||changed||savedForm!==JSON.stringify(practiceForm()));
+}
+function warnLeave(){return hasUnsaved()&&!confirm('尚有未保存的项目、谱面修改或复盘记录。确定放弃并退出吗？')}
+window.addEventListener('beforeunload',e=>{if(hasUnsaved()){e.preventDefault();e.returnValue=''}});
 $('quit').onclick=async()=>{
   if(warnLeave())return;
   endPreview();
@@ -73,6 +81,7 @@ const sec=t=>Number(t).toFixed(3)+' 秒';
 // Map only checked notes, never a guessed tempo or a different difficulty.
 let noteRanges=[],selectedEnd=null,repeatWindow=null,loopFrame=0,playUntil=null;
 function stopLoop(){
+  stopTempoClicks();
   if(repeatWindow||playUntil!==null)$('audio').pause();
   playUntil=null;
   repeatWindow=null;cancelAnimationFrame(loopFrame);
@@ -143,12 +152,12 @@ function finishExcerpt(){
   }
 }
 $('audio').addEventListener('timeupdate',finishExcerpt);
-function play(t,end=null){
+function play(t,end=null,lead=1.5){
   stopLoop();
   if(!song)return message('请先在音频起谱页选择配套音源。');
   const audio=$('audio');
   if(t>=audio.duration)return message('该时刻超出音频，请检查剪辑和偏移。');
-  audio.currentTime=Math.max(t-1.5,0);
+  audio.currentTime=Math.max(t-lead,0);
   if(Number.isFinite(end)&&end>t){
     playUntil=end;
     const tick=()=>{
@@ -172,7 +181,8 @@ function setSong(file){
     $('prompt').value='';$('prompt').dataset.edited='no';
   }
   endPreview();
-  message();plan=null;measured=null;song=file;projectDirty=!!($('brief').value||$('prompt').value);
+  message();plan=null;measured=null;reviewA=lastComparison=null;tempoUndo=null;
+  $('resumeComparisonPanel').replaceChildren();updateResumeComparison();song=file;projectDirty=!!($('brief').value||$('prompt').value);
   $('saveProject').disabled=$('loadProject').disabled=false;
   $('projectStatus').textContent='保存设置、初稿、编辑内容和复盘。恢复时先选原音频。';
   $('startS').value='';
@@ -190,67 +200,18 @@ $('drop').ondragleave=()=>$('drop').classList.remove('over');
 $('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');setSong(e.dataTransfer.files[0])};
 // A read-only timeline driven by the local audio clock. No scoring or simulated input.
 let previewFrame=0;
+let reviewA=null,lastComparison=null,captureComparison=null,tempoUndo=null;
 function endPreview(){
+  if(captureComparison){
+    captureComparison();
+    captureComparison=null;
+    updateResumeComparison();
+  }
+  $('tempoAudition')?.remove();
   stopLoop();
   cancelAnimationFrame(previewFrame);
   const old=$('handPreview');
   if(old){old.remove();$('audio').playbackRate=1}
-}
-function watchHands(root,timeline){
-  endPreview();
-  const audio=$('audio'),panel=el('div',undefined,'hand-preview');
-  panel.id='handPreview';
-  const stamp=el('strong'),row=el('div',undefined,'row'),tracks=el('div',undefined,'tracks');
-  row.append(stamp,btn('暂停 / 继续',()=>audio.paused?audio.play().catch(()=>message('无法播放该格式')):audio.pause()),
-    btn('0.75×',()=>audio.playbackRate=.75),btn('原速',()=>audio.playbackRate=1),
-    btn('收起',()=>{audio.pause();endPreview()},'link'));
-  const lanes=['L','R'].map((side,i)=>{
-    const lane=el('div'),line=el('b'),next=el('small');
-    lane.append(el('span',i?'右手':'左手'),line,next);tracks.append(lane);
-    return {line,next,events:timeline.filter(e=>e[2]===side)};
-  });
-  const names={tap:'TAP',hold:'HOLD',touch:'TOUCH',head:'星头',slide:'滑动'};
-  const describe=e=>{
-    if(e[3]==='slide'&&e[6]?.length){
-      const shapes={'-':'直线','^':'短弧',v:'过中心折线',p:'p 形',q:'q 形'};
-      const route=e[6].length===1?shapes[e[6][0].slice(1,-1)]:null;
-      return '滑动 · '+(route||'滑轨')+' '+e[6].join(' → ');
-    }
-    return names[e[3]]+' '+e[4]+(e[5]?' → '+e[5]:'');
-  };
-  const ticks=[...new Set(timeline.flatMap(e=>e.slice(0,2)))].sort((a,b)=>a-b);
-  function step(sign){
-    audio.pause();
-    const pos=audio.currentTime;
-    const at=sign>0?ticks.find(x=>x>pos+.0005):ticks.slice().reverse().find(x=>x<pos-.0005);
-    if(at!==undefined)audio.currentTime=Math.max(0,at+.0001);
-  }
-  const arrows=el('div',undefined,'row');
-  arrows.append(btn('← 上一处',()=>step(-1)),btn('下一处 →',()=>step(1)));
-  panel.append(row,tracks,arrows,el('small','按手标显示 · 逐步查看拍点、起滑与收尾。实机感应和走位仍需试玩。'));
-  root.append(panel);
-  const seek=el('input');seek.type='range';seek.min=0;seek.max=timeline.reduce((v,e)=>Math.max(v,e[1]+1),0);seek.step=.01;
-  seek.setAttribute('aria-label','手顺回听进度');seek.oninput=()=>{audio.pause();audio.currentTime=Number(seek.value)};
-  panel.insertBefore(seek,tracks);
-  let last=-1;
-  function tick(){
-    if(!panel.isConnected)return;
-    const t=audio.currentTime;
-    if(t!==last){
-      last=t;seek.value=t;stamp.textContent=t.toFixed(2)+' s';
-      for(const {line,next,events} of lanes){
-        let lo=0,hi=events.length;
-        while(lo<hi){const mid=(lo+hi)>>1;if(events[mid][0]<=t)lo=mid+1;else hi=mid}
-        const e=events[lo-1],f=events[lo];
-        const active=e&&(e[1]>e[0]?t<e[1]:t<e[0]+.10);
-        line.textContent=active?describe(e):'空闲';
-        line.classList.toggle('active',!!active);
-        next.textContent=f?'下一步 '+describe(f)+' · '+(f[0]-t).toFixed(2)+' 秒后':'已结束';
-      }
-    }
-    previewFrame=requestAnimationFrame(tick);
-  }
-  tick();panel.scrollIntoView({block:'nearest'});
 }
 function restIntervals(raw,duration){
   if(!raw.trim())return [];
@@ -282,6 +243,27 @@ function listening(box,x,open=false){
     if(song&&x.timeline)watchHands(d,x.timeline);
     play(t,end);
   });
+  if(x.melodic_changes?.length||x.phrase_breath||x.rehearsal?.length){
+    const card=el('div',undefined,'passage');
+    card.append(el('b','旋律、留白与试打'));
+    if(x.melodic_changes?.length){
+      const note=x.melodic_changes.find((n,i,all)=>i&&n.time-all[i-1].time<=.8)||x.melodic_changes[0];
+      card.append(jump('听连续音高变化',note.time,Math.min(note.time+1,x.trial_end??Infinity)),
+        el('p','谱面有 '+x.melodic_changes.length+' 个拍点对应较稳定的音高变化候选。回听它属于前景旋律还是伴奏。','muted'));
+    }
+    if(x.phrase_breath){
+      const {start,end}=x.phrase_breath;
+      card.append(jump('听收句后的留白',start,Math.min(end+.7,x.trial_end??Infinity)),
+        el('p','这段回落处保留了 '+(end-start).toFixed(2)+' 秒的双手空闲。','muted'));
+    }
+    for(const m of x.rehearsal||[]){
+      const label=m.code==='release_reach'?'长动作收尾后跨键':'同手大幅折返';
+      const hand=m.hand==='L'?'左手':'右手';
+      card.append(jump(label,m.start,Math.min(m.time+.65,x.trial_end??Infinity)),
+        el('p',hand+' '+m.pads.join(' → ')+'，最后一次移动有 '+m.gap_ms+' 毫秒。原速从前一拍接进去再打下一句。','muted'));
+    }
+    d.append(card);
+  }
   if(x.figures?.length){
     const card=el('div',undefined,'passage');
     card.append(el('b','这几句怎么打'));
@@ -333,6 +315,7 @@ function renderPlan(){
   if(grid)p.append(el('div',grid.bpm+' BPM 候选','big'),el('p','其他候选　'+(plan.tempo_candidates.slice(1).map(x=>x.bpm).join(' / ')||'无')+'　·　拍点相位 '+sec(grid.anchor_s)+'，不等于首音或 &first。'));
   if(plan.warnings.length)p.append(el('div',plan.warnings.map(x=>warnings[x]||x).join(' '),'warn'));
   if(!grid)return;
+  p.append(btn('在同一段试听候选拍点',()=>tempoReview(p,plan.spans[1]?.start_s??0)));
   const checks=el('div',undefined,'chips');
   plan.checkpoints.forEach((x,i)=>checks.append(btn(['前段','中段','后段'][i]+'　'+(x.local_bpm??'待核对')+' · '+(x.phase_delta_ms==null?'相位未知':x.phase_delta_ms+' ms'),()=>play(x.start_s))));
   p.append(checks,el('h3','选择一段回听'),el('small','每 32 拍分组，柱高表示相对响度。首尾可不足一组。点击后提前 1.5 秒播放。'));
@@ -364,9 +347,11 @@ const fields=['scope','startS','tempo','anchor','style','rests','endRest','brief
 let projectDirty=false,projectBusy=false,ideaBase=null;
 function settings(){
   return {values:Object.fromEntries(fields.map(id=>[id,$(id).value])),
-    slots:selected(),levels:{...levels},noSlides:$('noSlides').checked,ideaBase};
+    slots:selected(),levels:{...levels},noSlides:$('noSlides').checked,ideaBase,reachLesson:$('reachLesson').value};
 }
 function checkSettings(s){
+  if(s?.reachLesson!==undefined&&(typeof s.reachLesson!=='string'||s.reachLesson.length>500))
+    throw Error('复盘应用记录无效。');
   if(s?.ideaBase!=null&&(!validLimits(s.ideaBase.before)||!validLimits(s.ideaBase.after)))throw Error('创意约束记录无效。');
   if(!s||!Array.isArray(s.slots)||s.slots.some(n=>!Number.isInteger(n)||n<1||n>7)||
      new Set(s.slots).size!==s.slots.length||typeof s.noSlides!=='boolean'||
@@ -381,6 +366,7 @@ function restoreSettings(s){
   Object.assign(levels,s.levels);
   for(const id of fields)$(id).value=s.values[id];
   $('noSlides').checked=s.noSlides;ideaBase=s.ideaBase??null;
+  renderReachLessons(s.reachLesson||'');
   $('trialControl').hidden=$('scope').value!=='custom';
   $('ideas').open=!!$('brief').value;
   controls();readIdea();
@@ -424,15 +410,14 @@ async function projectAction(work){
 $('saveProject').onclick=()=>projectAction(async audioKey=>{
   const snapshot={format:'maimai-project-1',audioKey,settings:settings(),prompt:$('prompt').value,
     history:historyDrafts.map(savedDraft),source:$('source').value,draft:$('draft').checked,
-    lessons,form:{advice:$('advice').value,evidence:$('evidence').value,state:$('state').value,
-      trigger:$('trigger').value,editing}};
+    lessons,form:practiceForm(),reviewWorkspace:reviewWorkspace()};
   checkSettings(snapshot.settings);snapshot.history.forEach(checkDraft);
   if(snapshot.prompt.length>100000)throw Error('给 AI 的要求超过 10 万字符，请另存 TXT 后缩短。');
   const content=JSON.stringify(snapshot);
   if(new Blob([content]).size>12000000||snapshot.source.length>500000)
     throw Error('项目过大，请先单独保存编辑稿。');
   save(song.name.replace(/\.[^.]+$/,'')+'.maimai.json',content,'application/json');
-  projectDirty=false;
+  projectDirty=changed=dirty=false;savedForm=JSON.stringify(snapshot.form);
   $('projectStatus').textContent='已请求下载项目。确认文件保存后再切歌或关闭。';
 });
 $('loadProject').onclick=()=>{if(!busy&&!projectBusy)$('projectFile').click()};
@@ -452,22 +437,28 @@ $('projectFile').onchange=e=>{
        !(f.editing===null||Number.isInteger(f.editing)&&f.editing>=0&&f.editing<data.lessons.length))
       throw Error('项目格式不正确，当前内容已保留。');
     data.history.forEach(checkDraft);
+    checkReviewWorkspace(data.reviewWorkspace);
     await api('validate',data.lessons);
     if(busy)throw Error('请等当前检查完成后再恢复。');
-    if((projectDirty||changed||dirty||historyDrafts.length||$('source').value||$('brief').value||$('prompt').value||lessons.length||$('advice').value||$('evidence').value)&&
+    if((projectDirty||changed||dirty||historyDrafts.length||$('source').value||$('brief').value||$('prompt').value||lessons.length||$('advice').value||$('evidence').value||reviewA||lastComparison)&&
        !confirm('恢复将替换本页的初稿、设置、编辑区和复盘。继续吗？'))return;
     historyDrafts.splice(0,historyDrafts.length,...data.history.map(i=>({...i,imported:true})));
-    changed=dirty=false;prev=null;
+    changed=dirty=false;prev=null;tempoUndo=null;
     replaceScore(data.source,data.draft);
+    reviewA=data.reviewWorkspace?.pin??null;
+    lastComparison=data.reviewWorkspace?.comparison??null;
+    $('resumeComparisonPanel').replaceChildren();updateResumeComparison();
     lessons=data.lessons;resetRecord();showRecords();
     for(const id of ['advice','evidence','state','trigger'])$(id).value=f[id];
     editing=f.editing;
     if(editing!==null){$('noteHeading').textContent='编辑这条经验';$('add').textContent='保存修改'}
-    restoreSettings(data.settings);projectDirty=false;
+    restoreSettings(data.settings);projectDirty=false;savedForm=JSON.stringify(practiceForm());
     $('prompt').value=data.prompt??'';$('prompt').dataset.edited=data.prompt?'yes':'no';$('briefBox').hidden=!$('prompt').value;
     $('copy').textContent='复制要求';
-    $('projectStatus').textContent='已恢复 '+historyDrafts.length+' 份初稿和 '+lessons.length+' 条经验。编辑区请重新检查后导出。';
-    if(historyDrafts.length)$('history').scrollIntoView({block:'nearest'});
+    $('projectStatus').textContent='已恢复 '+historyDrafts.length+' 份初稿和 '+lessons.length+' 条经验。'+
+      (lastComparison?'可继续上次 A/B。':'')+'编辑区请重新检查后导出。';
+    if(lastComparison)$('resumeComparison').scrollIntoView({block:'nearest'});
+    else if(historyDrafts.length)$('history').scrollIntoView({block:'nearest'});
   });
 };
 
@@ -478,7 +469,7 @@ function validLimits(x){
   return typeof x?.rests==='string'&&x.rests.length<=420&&typeof x.noSlides==='boolean'&&
     typeof x.tail==='string'&&x.tail.length<=40&&Number.isFinite(Number(x.tail))&&Number(x.tail)>=0;
 }
-function readIdea(){
+function readIdea(render=true){
   const text=$('brief').value.trim();
   const notes=[],manual=[],rests=[];
   let noSlides=false,tail=null;
@@ -496,10 +487,12 @@ function readIdea(){
   if(noSlides)notes.push('全程不写滑星');
   if(rests.length)notes.push('双手休息 '+rests.join('、')+' 秒');
   if(tail!==null)notes.push('结尾留白 '+tail+' 秒');
-  $('applyIdea').disabled=!notes.length&&!ideaBase;
-  $('applyIdea').textContent=notes.length||!ideaBase?'应用到本地设置':'撤销上次创意设置';
-  const preview=$('ideaPreview');
-  preview.textContent=text?[(notes.length?'可应用 · '+notes.join('，'):''),manual.length?'留给 AI 判断 · '+manual.join('，'):''].filter(Boolean).join('。'):'例如「72 到 84 秒完全休息，全曲不写滑星」。先确认识别结果，再应用到本地初稿。';
+  if(render){
+    $('applyIdea').disabled=!notes.length&&!ideaBase;
+    $('applyIdea').textContent=notes.length||!ideaBase?'应用到本地设置':'撤销上次创意设置';
+    const preview=$('ideaPreview');
+    preview.textContent=text?[(notes.length?'可应用 · '+notes.join('，'):''),manual.length?'留给 AI 判断 · '+manual.join('，'):''].filter(Boolean).join('。'):'例如「72 到 84 秒完全休息，全曲不写滑星」。先确认识别结果，再应用到本地初稿。';
+  }
   return {notes,rests,tail,noSlides,manual};
 }
 $('brief').addEventListener('input',readIdea);
@@ -536,6 +529,118 @@ function recommend(){
 }
 $('quick').onclick=()=>compose(null,true);
 
+function draftReference(entry){
+  return {text:entry.text,slot:entry.slot,label:entry.label,window:entry.window??null};
+}
+function checkDraftReference(entry){
+  if(!entry||typeof entry.text!=='string'||!entry.text||entry.text.length>500000||
+     typeof entry.slot!=='string'||!/^(chart|inote_[1-7])$/.test(entry.slot)||
+     typeof entry.label!=='string'||!entry.label||entry.label.length>80)
+    throw Error('项目里的 A/B 手标稿无效。');
+  const w=entry.window;
+  if(w!=null&&(!Number.isFinite(w.start)||!Number.isFinite(w.end)||
+                w.start<0||w.end>900.01||w.end<=w.start))
+    throw Error('项目里的 A/B 时间窗无效。');
+}
+function checkReviewWorkspace(work){
+  if(work==null)return;
+  if(typeof work!=='object'||Array.isArray(work))throw Error('项目里的 A/B 记录无效。');
+  if(work.pin!=null)checkDraftReference(work.pin);
+  const ab=work.comparison;
+  if(ab==null)return;
+  checkDraftReference(ab.a);checkDraftReference(ab.b);
+  if(ab.a.slot!==ab.b.slot||![0,1].includes(ab.side)||
+     !Number.isFinite(ab.start)||!Number.isFinite(ab.cursor)||
+     ab.start<0||ab.cursor<ab.start-.001||ab.cursor>Math.min(900.01,ab.start+6.001))
+    throw Error('项目里的 A/B 状态无效。');
+}
+function reviewWorkspace(){
+  captureComparison?.();
+  const workspace={pin:reviewA?draftReference(reviewA):null,comparison:lastComparison};
+  checkReviewWorkspace(workspace);
+  return workspace;
+}
+function priorComparison(a,b){
+  const stored=lastComparison;
+  if(!stored)return null;
+  const same=(x,y)=>x.slot===y.slot&&x.text===y.text;
+  if(!same(stored.a,a)||!same(stored.b,b))return null;
+  captureComparison?.();
+  return stored;
+}
+function updateResumeComparison(){
+  const action=$('resumeComparison');
+  action.hidden=!lastComparison;
+  action.textContent=lastComparison?'继续上次 A/B · '+sec(lastComparison.cursor):'继续上次 A/B';
+}
+async function readComparedDraft(ref){
+  if(ref.timeline)return ref;
+  const d=await api('check',{text:ref.text,draft:true,slot:ref.slot});
+  if(d.error||d.blocked||!d.hands_labelled||d.selected!==ref.slot)
+    throw Error(d.error||'请先复查这份手标稿，再做 A/B 对照。');
+  return {...ref,timeline:handTimeline(d.events),start:ref.window?.start??d.first,
+    end:ref.window?.end??d.last_action+.25};
+}
+$('resumeComparison').onclick=async()=>{
+  if(!lastComparison||busy||projectBusy)return;
+  captureComparison?.();
+  const state=lastComparison,source=song,button=$('resumeComparison');
+  button.disabled=true;
+  try{
+    const [a,b]=await Promise.all([readComparedDraft(state.a),readComparedDraft(state.b)]);
+    if(song!==source||lastComparison!==state)return;
+    samePhrase($('resumeComparisonPanel'),a,b,state.start,state);
+  }catch(err){message(friendly(err))}
+  finally{button.disabled=false}
+};
+function comparisonDraft(item,slot,label){
+  const old=item.data.reports.find(r=>r.slot===slot);
+  const ref={text:item.data.drafts[slot],slot:'inote_'+slot,label,window:item.data.trial??null};
+  if(!old.experience?.timeline)return readComparedDraft(ref);
+  return Promise.resolve({...ref,timeline:old.experience.timeline,start:ref.window?.start??0,
+    end:ref.window?.end??old.last+.25});
+}
+async function compareReach(root,button,item,slot,at,duration){
+  if(busy||projectBusy)return;
+  button.disabled=true;
+  const source=song;
+  try{
+    const b=await comparisonDraft(item,slot,'应用经验后');
+    const window=item.data.trial??{start:0,end:duration};
+    const a=await readComparedDraft({text:item.data.baselines[slot],slot:b.slot,label:'未应用经验',window});
+    if(source!==song||!button.offsetParent)return;
+    samePhrase(root,a,{...b,window,end:window.end},at);
+  }catch(err){message(friendly(err))}
+  finally{button.disabled=false}
+}
+function historyCompare(root){
+  if(!song||historyDrafts.length<2)return;
+  const [latest,earlier]=historyDrafts;
+  const common=latest.data.reports.filter(r=>earlier.data.reports.some(s=>r.slot===s.slot));
+  if(!common.length)return;
+  const controls=el('div',undefined,'row');
+  const choice=el('select');
+  choice.setAttribute('aria-label','A/B 对照难度');
+  for(const r of common)choice.append(new Option(names[r.slot],String(r.slot)));
+  if(common.some(r=>r.slot===5))choice.value='5';
+  const button=btn('同段对照 A/B',async()=>{
+    if(busy)return;
+    button.disabled=true;
+    const audio=song,slot=Number(choice.value);
+    try{
+      const [a,b]=await Promise.all([comparisonDraft(earlier,slot,'前一份'),
+        comparisonDraft(latest,slot,'最近一份')]);
+      if(audio!==song||!root.isConnected||!button.offsetParent)return;
+      const resume=priorComparison(a,b);
+      const at=resume?.start??cueFor(latest.data.reports.find(r=>r.slot===slot).experience||{});
+      samePhrase(root,a,b,at,resume);
+    }catch(err){message(friendly(err))}
+    finally{button.disabled=false}
+  });
+  if(common.length>1)controls.append(choice);
+  controls.append(button);
+  root.append(controls);
+}
 function showHistory(){
   const recent=$('recent');
   recent.replaceChildren();
@@ -554,13 +659,56 @@ function showHistory(){
     }
     recent.append(el('p',(i?'上一次':'最近一次')+' · '+item.label),row);
   }
+  if(!skip)historyCompare(recent);
 }
 function invalidateMusic(){
   endPreview();$('generated').hidden=true;
   if($('prompt').dataset.edited!=='yes')$('briefBox').hidden=true;
   showHistory();
 }
+function updateTempoActions(){
+  $('undoTempo').hidden=!tempoUndo;
+  $('tempoActions').hidden=!tempoUndo&&!$('tempo').value&&!$('anchor').value;
+}
+function useTempo(values){
+  $('tempo').value=values[0];
+  $('anchor').value=values[1];
+  invalidateMusic();updateTempoActions();markProject();
+}
+function adoptTempo(p){
+  tempoUndo={previous:[$('tempo').value,$('anchor').value],
+    settings:JSON.stringify(settings()),item:$('generated').hidden?null:historyDrafts[0]};
+  useTempo([p.bpm,Number(p.anchor_s.toFixed(5))]);
+  message('已采用 '+p.bpm+' BPM。可重新起稿，或撤销采用拍点。');
+  $('tempoActions').scrollIntoView({block:'nearest'});
+}
+function undoTempoSelection(){
+  if(!tempoUndo||busy||projectBusy)return;
+  const record=tempoUndo;
+  tempoUndo=null;
+  useTempo(record.previous);
+  const canReopen=record.item&&record.item===historyDrafts[0]&&record.settings===JSON.stringify(settings());
+  if(canReopen){
+    $('generated').hidden=false;
+    showHistory();
+    $('generated').scrollIntoView({block:'nearest'});
+  }
+  message(canReopen?'已撤销采用并恢复上份初稿。':'已撤销采用，拍速和拍点已恢复。');
+}
+$('undoTempo').onclick=undoTempoSelection;
+$('autoTempo').onclick=()=>{
+  if(busy||projectBusy)return;
+  if(tempoUndo?.previous.every(v=>!v))return undoTempoSelection();
+  tempoUndo=null;
+  useTempo(['','']);
+  message('已恢复自动拍点。');
+};
+for(const id of ['tempo','anchor'])$(id).addEventListener('input',()=>{
+  tempoUndo=null;
+  updateTempoActions();
+});
 function controls(){
+  updateTempoActions();
   for(const b of $('targets').children)b.setAttribute('aria-pressed',String(targets.has(+b.value)));
   $('level').disabled=targets.size!==1;
   $('level').value=targets.size===1?levels[selected()[0]]||'':'';
@@ -618,7 +766,10 @@ async function analyze(){
 $('analyze').onclick=async()=>{try{await analyze();$('plan').scrollIntoView({block:'nearest'})}catch(e){message(friendly(e))}};
 function extendDraft(item){
   if(busy||projectBusy)return;
-  if(item!==historyDrafts[0]||$('generated').hidden||JSON.stringify(settings())!==JSON.stringify(item.options)){
+  if(item.options.reachLesson&&!eligibleReachLessons().some(r=>r.id===item.options.reachLesson))
+    return message('这段试写使用的复盘经验已不可选。请恢复对应的已复测记录，再续写这段。');
+  const saved={...item.options,reachLesson:item.options.reachLesson||''};
+  if(item!==historyDrafts[0]||$('generated').hidden||JSON.stringify(settings())!==JSON.stringify(saved)){
     if(!confirm('将使用这份试写时的拍速、难度、留白和创意设置续写。继续吗？'))return;
     restoreSettings(item.options);markProject();
   }
@@ -646,7 +797,7 @@ async function compose(keep=null,auto=false){
       recommend();
     }
     $('compose').textContent='正在逐谱查手顺…';
-    const lock=['quick','brief','analyze','track','compose','level','scope','startS','useTime','tempo','anchor','five','noSlides','endRest','style','rests'].map($).concat([...$('targets').children]);
+    const lock=['quick','brief','analyze','track','compose','level','scope','startS','useTime','tempo','anchor','five','noSlides','endRest','style','rests','reachLesson'].map($).concat([...$('targets').children]);
     lock.push(...$('levels').querySelectorAll('select'));
     lock.forEach(x=>x.disabled=true);
     const bpm=Number($('tempo').value||plan.grid?.bpm);
@@ -660,7 +811,8 @@ async function compose(keep=null,auto=false){
     if(trial==='custom'&&!(start_s!==null&&start_s>=0&&start_s<duration))
       throw Error('请填原曲内的试写起点，或点「取当前播放位置」。');
     const rests=restIntervals($('rests').value,duration);
-    const data=await api('generate',{extend:!!keep,expected:keep?.data.text,style:$('style').value,rests,brightness:measured.timbre,band_attacks:measured.band_attacks,bpm,anchor,duration,trial,start_s,slots:selected(),levels,no_slides:$('noSlides').checked,end_rest:Number($('endRest').value),
+    const appliedLesson=eligibleReachLessons().find(r=>r.id===$('reachLesson').value);
+    const data=await api('generate',{extend:!!keep,expected:keep?.data.text,easy_reach:!!appliedLesson,style:$('style').value,rests,brightness:measured.timbre,band_attacks:measured.band_attacks,pitch_frames:measured.pitch_frames,bpm,anchor,duration,trial,start_s,slots:selected(),levels,no_slides:$('noSlides').checked,end_rest:Number($('endRest').value),
       energy_db:measured.energy.map(x=>Math.round(10*Math.log10(Math.max(1e-12,x)))),title:song.name.replace(/\.[^.]+$/,''),attacks:measured.attacks.filter(([t])=>t<duration)});
     const span=data.trial;
     if(keep){
@@ -676,6 +828,16 @@ async function compose(keep=null,auto=false){
     const box=$('generated');
     box.hidden=false;box.replaceChildren(el('h2','初稿已生成 · '+data.reports.length+' 张谱'));
     box.append(el('p',bpm+' BPM · 已按手标检查。仍需听审对轴、复核滑轨和实际试玩。等级为创作目标。'));
+    const lead=data.reports.find(r=>r.slot===5)||data.reports[0];
+    const cue=cueFor(lead.experience),audition=el('div',undefined,'compare-card');
+    audition.append(el('h3','先确认这段怎么打'));
+    const next=el('div',undefined,'row');
+    if(plan.grid)next.append(btn('先确认拍点',()=>tempoReview(audition,span?.start??Math.max(0,cue-1))));
+    next.append(btn('先看代表句 · '+names[lead.slot],()=>{
+      watchHands(audition,lead.experience.timeline);
+      play(cue,Math.min(cue+5,span?.end??duration));
+    },'primary'));
+    audition.append(next);historyCompare(audition);box.append(audition);
     if(!config.geometry&&data.reports.some(r=>r.counts.slide))
       box.append(el('small','初稿未做完整轨迹采样。打开查谱区可复查单段直星交点与中心 C。'));
     if(span){
@@ -692,7 +854,45 @@ async function compose(keep=null,auto=false){
         btn('▶ 听入口',()=>play(k.start,Math.min(k.end,k.start+3))),
         btn('▶ 听出口',()=>play(k.end-.3,Math.min(duration,k.end+3))));
     }
-    if($('brief').value.trim())box.append(el('p','本地按设置起稿 · '+($('noSlides').checked?'禁滑星':'允许滑星')+' · '+($('rests').value?'休息 '+$('rests').value+' 秒':'未指定区间留白')+' · 结尾留白 '+Number($('endRest').value)+' 秒。文字创意请核对「应用到本地设置」及待 AI 判断的部分。','muted'));
+    const idea=readIdea(false),actual=limits();
+    const intersects=([a,b])=>!span||a<span.end&&b>span.start;
+    const restLabels=parts=>parts.map(([a,b])=>a+'–'+b).join('、');
+    const here=rests.filter(intersects),later=rests.filter(r=>!intersects(r));
+    const tailHere=!span||span.end>duration-Number(actual.tail)+1e-6;
+    const done=[actual.noSlides?'全程不写滑星':'',here.length?'双手休息 '+restLabels(here)+' 秒':'',
+      tailHere&&Number(actual.tail)>0?'曲尾留白 '+actual.tail+' 秒':''].filter(Boolean);
+    const pending=[later.length?'双手休息 '+restLabels(later)+' 秒':'',
+      !tailHere&&Number(actual.tail)>0?'曲尾留白 '+actual.tail+' 秒':''].filter(Boolean);
+    const missing=[idea.noSlides&&!actual.noSlides?'全程不写滑星':'',
+      ...idea.rests.filter(range=>!rests.some(([a,b])=>a+'–'+b===range)).map(range=>'双手休息 '+range+' 秒'),
+      idea.tail!==null&&Number(idea.tail)!==Number(actual.tail)?'曲尾留白 '+idea.tail+' 秒':''].filter(Boolean);
+    if(done.length||pending.length||missing.length||idea.manual.length||appliedLesson){
+      const status=el('div',undefined,'compare-card');
+      status.append(el('h3','这次写进了哪些要求'));
+      if(done.length)status.append(el('p','已落实 · '+done.join('，')));
+      if(pending.length)status.append(el('p','在试写范围外，整曲续写时应用 · '+pending.join('，'),'muted'));
+      if(missing.length)status.append(el('p','还未应用 · '+missing.join('，'),'warn'));
+      if(idea.manual.length)status.append(el('p','留给 AI 或人工写谱 · '+idea.manual.join('，'),'muted'),
+        btn('整理给 AI',()=>$('makeBrief').click()));
+      if(appliedLesson){
+        status.append(el('p','已应用复盘 · '+appliedLesson.check));
+        for(const r of data.reports){
+          const changed=r.experience.reach_review;
+          if(!changed)continue;
+          status.append(el('p',names[r.slot]+' · '+(changed.count===null?'未能生成同设置的对照稿':
+            changed.count?'与同设置的基准稿相比有 '+changed.count+' 格不同':'回位规则未改变这张谱')));
+          if(data.baselines?.[r.slot]){
+            const jumps=el('div',undefined,'row');
+            for(const at of changed.samples){
+              const jump=btn('A/B 看改动 · '+sec(at),()=>compareReach(status,jump,item,r.slot,at,duration));
+              jumps.append(jump);
+            }
+            status.append(jumps);
+          }
+        }
+      }
+      box.append(status);
+    }
     for(const r of data.reports){
       box.append(el('p',names[r.slot]+(levels[r.slot]?' '+levels[r.slot]:'')+'　'+Object.entries(r.counts).map(([k,n])=>k.toUpperCase()+' × '+n).join('　')+'　手顺提示 '+r.flags),
         btn('查看 '+names[r.slot]+' 手标稿',()=>{if(replaceScore(data.drafts[r.slot],true)){tab('review');check()}}));
@@ -702,7 +902,7 @@ async function compose(keep=null,auto=false){
   }catch(e){message(friendly(e))}
   finally{
     busy=false;
-    for(const id of ['quick','brief','analyze','track','scope','startS','useTime','tempo','anchor','five','noSlides','endRest','style','rests'])$(id).disabled=false;
+    for(const id of ['quick','brief','analyze','track','scope','startS','useTime','tempo','anchor','five','noSlides','endRest','style','rests','reachLesson'])$(id).disabled=false;
     for(const b of [...$('targets').children,...$('levels').querySelectorAll('select')])b.disabled=false;
     $('quick').textContent=targets.size?'按所选难度起稿':'帮我选难度并起稿';
     $('level').disabled=targets.size!==1;$('compose').disabled=!targets.size||!song;
@@ -790,7 +990,33 @@ function render(d){
   if(d.lessons.unavailable.length)box.append(el('p','条件不足，无法匹配 '+d.lessons.unavailable.length+' 条经验。请核对手标或轨迹采样。','muted'));
   if(d.hands_labelled&&d.experience){
     if(d.first>1.5)d.experience.trial_start=d.first;
-    d.experience.timeline=d.events.map(e=>[e.start,e.end,e.hand,e.kind,e.pad,e.target||'',e.parts||[]]);
+    d.experience.timeline=handTimeline(d.events);
+    if(song&&!d.blocked){
+      const current={slot:d.selected,label:'当前稿',text:$('source').value,window:null,
+        timeline:d.experience.timeline,start:d.first,end:d.last_action+.25};
+      const row=el('div',undefined,'row'),hint=el('small');
+      const compare=btn('与 A 同段对照',async()=>{
+        if(!reviewA||reviewA.slot!==current.slot||busy)return;
+        const pinned=reviewA,source=song,revision=editRevision;
+        compare.disabled=true;
+        try{
+          const a=await readComparedDraft(pinned);
+          if(source!==song||pinned!==reviewA||revision!==editRevision||!compare.offsetParent)return;
+          const resume=selectedTime===null?priorComparison(a,current):null;
+          const at=selectedTime??resume?.start??($('audio').currentTime||cueFor(d.experience));
+          samePhrase(box,a,current,at,resume);
+        }catch(err){message(friendly(err))}
+        finally{showPinned()}
+      });
+      function showPinned(){
+        const same=reviewA?.slot===current.slot;
+        compare.disabled=!same||reviewA.text===current.text;
+        hint.textContent=same?'A 已固定在当前歌曲。打开并检查另一份同难度手标稿即可对照。':
+          '把这一版固定为 A，再打开另一份手标稿。';
+      }
+      row.append(btn('固定为 A',()=>{reviewA={...current,label:'已固定稿'};markProject();showPinned()}),compare,hint);
+      showPinned();box.append(row);
+    }
   }
   listening(box,d.experience,d.hands_labelled&&!d.blocked);
   const tabs=el('div',undefined,'chips'),list=el('div',undefined,'list');
@@ -914,12 +1140,28 @@ $('backAudio').onclick=()=>tab('music');
 const states={pending:'待验证',retested:'已复测',rejected:'已被反例推翻'};
 for(const [k,v] of Object.entries(labels))$('trigger').add(new Option(v,k));
 // Practice records live in this tab until the user saves a JSON copy.
+const reachTriggers=new Set(['impossible_transfer','short_transfer','zero_transfer']);
+function eligibleReachLessons(){
+  return lessons.filter(r=>r.status==='retested'&&reachTriggers.has(r.trigger));
+}
+function renderReachLessons(selected=$('reachLesson').value){
+  const list=eligibleReachLessons();
+  $('reachChoices').hidden=!list.length;
+  $('reachLesson').replaceChildren(new Option('不应用到起稿',''),
+    ...list.map(r=>new Option(labels[r.trigger]+' · '+r.check.slice(0,36),r.id)));
+  $('reachLesson').value=list.some(r=>r.id===selected)?selected:'';
+}
+$('reachLesson').onchange=invalidateMusic;
+for(const id of ['notes','review'])$(id).addEventListener('input',()=>{if(song)markProject()});
 function showRecords(){
+  renderReachLessons();
   const root=$('records');root.replaceChildren();$('saveLessons').disabled=!lessons.length;
   if(!lessons.length)root.append(el('p','还没有记录。可以先用样例看看怎样复用经验。'),btn('加载示例记录',()=>{lessons=structuredClone(config.lessons);showRecords();stale()}));
   for(const [i,r] of lessons.entries()){
     let x=el('div',undefined,'item');
-    x.append(el('b',labels[r.trigger]+' · '+states[r.status]),el('span',r.check),el('p',r.evidence,'muted'),btn('编辑',()=>{
+    const purpose=r.status==='retested'&&reachTriggers.has(r.trigger)?'可在起稿时选用回位规则':'用于查谱提示';
+    x.append(el('b',labels[r.trigger]+' · '+states[r.status]),el('span',r.check),el('p',r.evidence,'muted'),
+      el('small',purpose),btn('编辑',()=>{
       if(($('advice').value||$('evidence').value)&&!confirm('放弃表单中还没保存的修改？'))return;editing=i;$('trigger').value=r.trigger;$('state').value=r.status;$('advice').value=r.check;$('evidence').value=r.evidence;
       $('noteHeading').textContent='编辑这条经验';$('add').textContent='保存修改';$('advice').focus()
     },'link'));root.append(x)
@@ -928,19 +1170,19 @@ function showRecords(){
 function resetRecord(){
   editing=null;$('advice').value=$('evidence').value='';$('state').value='pending';$('noteHeading').textContent='写一条经验';$('add').textContent='加入本次复盘';
 }
-$('clearRecord').onclick=()=>{if(confirm('清空当前表单？已加入列表的记录不变。'))resetRecord()};
+$('clearRecord').onclick=()=>{if(confirm('清空当前表单？已加入列表的记录不变。')){resetRecord();if(song)markProject()}};
 $('add').onclick=async()=>{
   const entry={id:editing==null?'note-'+Date.now():lessons[editing].id,trigger:$('trigger').value,status:$('state').value,check:$('advice').value.trim(),evidence:$('evidence').value.trim()};
   if(!entry.check||!entry.evidence)return message('请写下下次要查什么和本次证据。没有复测时请选“待验证”。');
   const rows=lessons.slice();rows[editing??rows.length]=entry;
-  try{await api('validate',rows);lessons=rows;dirty=true;message();resetRecord();showRecords();stale()}catch(e){message(friendly(e))}
+  try{await api('validate',rows);lessons=rows;dirty=true;if(song)markProject();message();resetRecord();showRecords();stale()}catch(e){message(friendly(e))}
 };
 $('openLessons').onclick=()=>$('loadLessons').click();
 $('loadLessons').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{if(f.size>256000)throw Error('复盘文件过大。');const rows=JSON.parse(await f.text());
     await api('validate',rows);if((lessons.length||$('advice').value||$('evidence').value)&&!confirm('用文件里的记录替换本页列表及未保存的表单？'))return;
-    lessons=rows;dirty=false;message();resetRecord();showRecords();stale()
+    lessons=rows;dirty=false;message();resetRecord();showRecords();stale();if(song)markProject()
   }catch(e){message('导入失败，原记录已保留。'+friendly(e))}
 };
 $('saveLessons').onclick=()=>{
@@ -949,6 +1191,7 @@ $('saveLessons').onclick=()=>{
   save('lessons.json',text,'application/json');dirty=false;
 };
 $('goReview').onclick=()=>{tab('review');if($('source').value.trim())check()};
+savedForm=JSON.stringify(practiceForm());
 $('status').textContent='正在启动…';
 api('start').then(d=>{
   $('status').textContent='本机运行';

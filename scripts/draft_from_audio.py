@@ -6,6 +6,7 @@ import sys
 
 from audio_plan import analyze, MAX_SECONDS
 from local_chart import generate
+from pitch_evidence import measure_pitch
 
 
 def evidence(samples):
@@ -41,7 +42,8 @@ def evidence(samples):
             peaks.pop()
         peaks.append(i)
     scale=sorted(flux[peaks])[int(.93*len(peaks))] if peaks else 1.
-    return dict(band_attacks=[band_cue(i) for i in peaks],
+    return dict(pitch_frames=measure_pitch(samples, RATE),
+                band_attacks=[band_cue(i) for i in peaks],
                 energy_db=np.rint(10*np.log10(np.maximum(1e-12,power/hop))).clip(-120,30).astype(int).tolist(),
                 brightness=np.rint(10*np.log10((slope+1e-9)/(power+1e-9))).clip(-60,6).astype(int).tolist(),
                 attacks=[[i/100,min(1.,float(flux[i]/scale))] for i in peaks if i/100<len(samples)/RATE])

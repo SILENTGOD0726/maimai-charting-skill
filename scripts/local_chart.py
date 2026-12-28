@@ -2,10 +2,12 @@
 import math
 import re
 from collections import Counter
+from itertools import zip_longest
 
 from chart_review import blocks_export, run
 from music_review import compare_phrases
-from phrasing import listen, select_hits, supported_runs, arrivals, dynamics, preview_origin, answers
+from phrasing import (listen, select_hits, supported_runs, arrivals, dynamics,
+                      preview_origin, answers, melodic_changes, phrase_breaths)
 
 NAMES = {1: "EASY", 2: "BASIC", 3: "ADVANCED", 4: "EXPERT",
          5: "MASTER", 6: "Re:MASTER", 7: "宴"}
@@ -48,7 +50,7 @@ def contour(cells, candidates, strength, colour, step):
 
 
 def arrange(slot, bpm, first, duration, attacks, energy_db, level, no_slides, rest,
-            brightness=(), style="balanced", breaks=(), bands=()):
+            brightness=(), style="balanced", breaks=(), bands=(), changes=(), easy_reach=False):
     step = 15 / bpm
     count = math.ceil((duration-first)/step-1e-9)
     grade = float(level.rstrip("+"))+.5*level.endswith("+") if level else None
@@ -58,17 +60,64 @@ def arrange(slot, bpm, first, duration, attacks, energy_db, level, no_slides, re
         if grade<12:
             spacing = max(spacing,2 if grade>=6 else 4)
     strength, volume, colour, section, phrases = listen(
-        attacks,energy_db,brightness,first,step,count,bands)
+        attacks,energy_db,brightness,first,step,count,bands,changes)
     def time(k):
         return first+step*k
     for k in range(count):
         if any(a<=time(k)<b for a,b in breaks):
             strength[k]=0.
+    breaths=phrase_breaths(energy_db,strength,first,step,duration)
     dynamics(phrases,strength)
-    picked=select_hits(strength,section,phrases,step,slot,grade,spacing)
-    runs=supported_runs(strength,phrases,step,grade,slot)
-    duets=answers(strength,phrases,runs,step,slot,grade,style)
-    anchors=arrivals(strength,phrases,picked,slot,step,grade,runs)
+    melody={}
+    original_power=strength.copy()
+    if style!="rhythm":
+        for frame,direction in changes:
+            t=frame/100
+            k=round((t-first)/step)
+            if (k<0 or k>=count or abs(time(k)-t)>min(step*.34,.036) or k%spacing
+                    or any(a<=time(k)<b for a,b in (*breaks,*breaths))):
+                continue
+            # A measured pitch change can promote existing evidence or add
+            # one quiet strike. Don't duplicate a nearby ordinary attack.
+            radius=max(1,math.ceil(.050/step))
+            if max(original_power[max(0,k-radius):k]+original_power[k+1:k+radius+1],
+                   default=0) > max(.32,original_power[k]+.1):
+                continue
+            melody[k]=direction
+            strength[k]=max(strength[k],.48)
+    picked=select_hits(original_power,section,phrases,step,slot,grade,spacing)
+    # A newly heard note may replace a weak fill, never an already selected
+    # accent. Allow two independent pitches per four beats if there is room.
+    for phrase in phrases:
+        a,b=phrase["a"],phrase["b"]
+        for start in range(a,b,16):
+            stop=min(b,start+16)
+            added=0
+            for k in range(start,stop):
+                if k not in melody or k in picked:
+                    continue
+                if added==2 or any(q in picked and original_power[q]>=.50
+                                  for q in range(max(a,k-1),min(b,k+2)) if q!=k and step<.110):
+                    del melody[k]
+                    strength[k]=original_power[k]
+                    continue
+                weaker=[q for q in range(start,stop)
+                        if q in picked and .09<=original_power[q]<.32 and q%4 and q not in melody]
+                if weaker:
+                    picked.remove(min(weaker,key=lambda q:original_power[q]))
+                picked.add(k)
+                added+=1
+    runs=supported_runs(original_power,phrases,step,grade,slot)
+    duets=answers(original_power,phrases,runs,step,slot,grade,style)
+    anchors=arrivals(original_power,phrases,picked,slot,step,grade,runs)
+    # Keep real pickups while withholding quiet filler and delayed tasks
+    # from a measured breath. Existing explicit rests remain authoritative.
+    picked={k for k in picked if not any(a<=time(k)<b for a,b in breaths)}
+    anchors.intersection_update(picked)
+    runs={k:span for k,span in runs.items()
+          if not any(time(k)<b and time(k+(span[1]-1)*span[0])>=a for a,b in breaths)
+          and not any(q in melody and q in picked and original_power[q]<.40
+                      and (q-k)%span[0] for q in range(k+1,k+(span[1]-1)*span[0]))}
     # A complete turn needs a lead-in. Drop the last pickup only when there
     # is no time to prepare the entry; do not force an occupied hand across.
     for j,(_,size) in runs.items():
@@ -139,13 +188,31 @@ def arrange(slot, bpm, first, duration, attacks, energy_db, level, no_slides, re
             history.clear()
         history.append(pad)
         del history[:-16]
-        hands[h].update(last=t,pad=pad,free=t+delay)
+        hands[h].update(last=t,pad=pad,free=t+delay,carried=end is not None and end>k)
     def fits(h,pad,k):
         hand=hands[h]
         t=time(k)
-        delta=abs(hand["pad"]-pad)
-        lower=max(recovery,.215 if delta==0 else .23 if delta==2 else .29 if delta==3 else 0)
+        span=abs(hand["pad"]-pad)
+        delta=min(span,8-span)
+        lower=max(recovery,.215 if delta==0 else .23 if delta==2 else .29 if delta>=3 else 0)
+        if hand.get("carried") and delta>=2:
+            lower=max(lower,.39 if easy_reach else .33)
+        elif easy_reach and delta>=2:
+            lower=max(lower,.33 if delta==2 else .38)
         return t>=hand["free"]-1e-8 and t-hand["last"]>=lower-1e-8
+    def strong_input(k):
+        return k in picked and original_power[k]>=.82
+
+    def can_reach(h,k):
+        return any(fits(h,pad,k) for pad in range(lane(h),lane(h)+4))
+
+    def leaves_accent_hand(k,end,cooldown,h):
+        # Include the time to lift and reposition after a long action.
+        until=min(count,end+math.ceil(cooldown/step-1e-8))
+        accents=[q for q in range(k+1,until) if strong_input(q)]
+        return (not accents or (can_reach(1-h,accents[0]) and
+                all((b-a)*step>=recovery-1e-8 for a,b in zip(accents,accents[1:]))))
+
     def position(h,k,ph):
         hand=hands[h]
         lo=lane(h)
@@ -164,6 +231,11 @@ def arrange(slot, bpm, first, duration, attacks, energy_db, level, no_slides, re
             dest=hand["pad"]+hand["direction"]
             if not lo<=dest<lo+4:
                 dest=hand["pad"]-hand["direction"]
+        if k in melody:
+            direction=melody[k] if h==0 else -melody[k]
+            neighbour=hand["pad"]+direction
+            if lo<=neighbour<lo+4 and fits(h,neighbour,k):
+                dest=neighbour
         # Keep fast sweeps intact. At a phrase entrance or a clear accent
         # allow a two-pad move only with preparation time. A hand with no
         # room to travel can turn back early instead of bouncing at the rim.
@@ -196,7 +268,7 @@ def arrange(slot, bpm, first, duration, attacks, energy_db, level, no_slides, re
         mid=energy_db[a+6:b]
         floor=max(-54,max(energy_db[a:a+7],default=-90)-20)
         return (bool(mid) and sum(v>=floor for v in mid)>=.64*len(mid)
-                and not any(time(k)<y and time(k+n)>=x for x,y in breaks))
+                and not any(time(k)<y and time(k+n)>=x for x,y in (*breaks,*breaths)))
 
     def release(k, airy, h):
         # A release can answer a fresh onset or the decay of this sound.
@@ -208,15 +280,7 @@ def arrange(slot, bpm, first, duration, attacks, energy_db, level, no_slides, re
                 continue
             if any(q in runs or q in anchors for q in range(k+1,j+math.ceil(.27/step))):
                 continue
-            # Do not consume both hands immediately before a distinct peak.
-            # When the other hand cannot recover, try a shorter hold or a TAP.
-            if any(strength[q]>=.80 and strength[q]>max(strength[q-1],strength[q+1]) and
-                   time(q)-hands[1-h]["last"]<recovery-1e-8 for q in range(k+1,j)):
-                continue
-            # Two separate strong hits inside a hold cannot both be taken
-            # by the free hand at this interval. Leave the holding hand free.
-            accents=[q for q in range(k+1,j) if strength[q]>=.84]
-            if any((b-a)*step<recovery-1e-8 for a,b in zip(accents,accents[1:])):
+            if not leaves_accent_hand(k,j,.235,h):
                 continue
             if not sustained(k,n):
                 continue
@@ -317,51 +381,50 @@ def arrange(slot, bpm, first, duration, attacks, energy_db, level, no_slides, re
                 if size==4 and last_h==int(order[0]<=4):
                     order=order[4:]
                 order=order[:size]
-                if all(fits(int(pad<=4),pad,k+j*stride) for j,pad in enumerate(order) if j in (0,4)):
+                # Try starting from either end so a just-released hand
+                # can enter the sweep from its actual landing key.
+                order=next((route for route in (order,order[::-1])
+                            if all(fits(int(pad<=4),pad,k+j*stride)
+                                   for j,pad in enumerate(route) if j in (0,4))), ())
+                end_run=k+(size-1)*stride
+                between=[q for q in range(k+1,end_run) if (q-k)%stride]
+                needed=[q for q in between if strong_input(q)]
+                reply=None
+                if order and size==4 and slot in (5,6) and (grade is None or grade>=13):
+                    other=1-int(order[0]<=4)
+                    choices=needed or [q for q in between if strength[q]>=.80 and
+                                        strength[q]>=max(strength[q-1],strength[q+1])*.84]
+                    if len(needed)<=1:
+                        for q in sorted(choices,key=lambda q:-strength[q]):
+                            preferred=position(other,q,section[q])
+                            inner=sorted(range(lane(other)+1,lane(other)+3),
+                                         key=lambda pad:abs(preferred-pad))
+                            pad=next((pad for pad in inner if fits(other,pad,q)),None)
+                            if pad is not None:
+                                reply=(q,other,pad)
+                                break
+                # If the response cannot cover a real offbeat, keep the rhythm
+                # in ordinary single notes instead of compressing it to a sweep.
+                if order and (not needed or reply):
                     for j,pad in enumerate(order):
                         h=int(pad<=4)
                         cells[k+j*stride]="LR"[h]+":"+str(pad)
                         put(h,pad,k+j*stride,delay=.15)
-                    if size==4 and slot in (5,6) and stride>=2 and (grade is None or grade>=13):
-                        # An independent accent between two sweep taps can be
-                        # answered by the free hand. Never fill all the gaps.
-                        other=1-h
-                        choices=[i for i in range(k+1,k+stride*3) if (i-k)%stride and
-                                 strength[i]>=.80 and strength[i]>=max(strength[i-1],strength[i+1])*.84]
-                        if choices:
-                            after=next((q for q in range(k+stride*3+1,min(count,k+stride*5+1))
-                                        if strength[q]>=.82 and q in picked),None)
-                            def reply_score(i):
-                                tight=after is not None and (after-i)*step<.26
-                                return strength[i]-(.18 if tight else 0)
-                            idx=max(choices,key=reply_score)
-                            dest=position(other,idx,ph)
-                            if dest in (1,4,5,8):
-                                dest=lane(other)+(1 if dest==lane(other) else 2)
-                            if fits(other,dest,idx):
-                                cells[idx]="LR"[other]+":"+str(dest)
-                                put(other,dest,idx,delay=.17)
-                                # Keep a nearby strong downbeat available. A
-                                # weak grace note after the answer may go.
-                                for q in range(k+stride*3+1,min(count,idx+math.ceil(.24/step))):
-                                    if strength[q]<.42:
-                                        picked.discard(q)
-                                remember("sweep_answer",k,k+stride*3)
-                    skip=k+(size-1)*stride+1
+                    if reply:
+                        q,other,pad=reply
+                        cells[q]="LR"[other]+":"+str(pad)
+                        put(other,pad,q,delay=.17)
+                        remember("sweep_answer",k,end_run)
+                    skip=end_run+1
                     last_h,streak=h,4
                     continue
         if k not in picked:
             continue
-        # With a sustained task on one side, resist spending the free hand
-        # on a weak pickup if the next accent would be too soon to reach.
-        if min(hand["free"] for hand in hands)<=t<max(hand["free"] for hand in hands):
-            horizon=min(count,k+math.ceil(recovery/step-1e-8))
-            if any(q in picked and strength[q]>=max(.8,power+.12) and
-                   max(hand["free"] for hand in hands)>time(q) for q in range(k+1,horizon)):
-                continue
-        # Give both hands room before a reserved arrival.
+        nearby_accents=[q for q in range(k+1,min(count,k+math.ceil(recovery/step-1e-8)))
+                        if strong_input(q)]
+        # Give both hands room before a reserved arrival if this is a light pickup.
         upcoming=next((j for j in range(k+1,min(count,k+17)) if j in anchors),None)
-        if upcoming is not None and (upcoming-k)*step<max(recovery,.16):
+        if upcoming is not None and (upcoming-k)*step<max(recovery,.16) and not strong_input(k):
             continue
         # Repeated figures start on the same side. Keep neighbouring attacks
         # together, and switch hands when spacing or the next task requires it.
@@ -398,17 +461,22 @@ def arrange(slot, bpm, first, duration, attacks, energy_db, level, no_slides, re
         ready=[]
         for h in (lead,1-lead):
             pad=echo_pad if h==lead and echo_pad is not None else position(h,k,ph)
+            if not fits(h,pad,k) and hands[h].get("carried"):
+                # After a release, aim closer before moving to the next beat.
+                origin=hands[h]["pad"]
+                nearby=[z for z in range(lane(h),lane(h)+4) if abs(z-origin)<=1 and fits(h,z,k)]
+                if nearby:
+                    pad=min(nearby,key=lambda z:(abs(z-pad),z==origin))
             if fits(h,pad,k):
                 ready.append((h,pad))
         if not ready:
             continue
-        if len(ready)==1 and power<.56:
-            # A light lead-in must not spend the sole available hand when
-            # the other hand cannot reach the next strong onset either.
-            other=hands[1-ready[0][0]]
-            if any(q in picked and strength[q]>=.84 and
-                   time(q)<max(other["free"],other["last"]+recovery)-1e-8
-                   for q in range(k+1,min(count,k+math.ceil(recovery/step-1e-8)))):
+        if nearby_accents:
+            next_beat=nearby_accents[0]
+            reserves=[choice for choice in ready if can_reach(1-choice[0],next_beat)]
+            if reserves:
+                ready=reserves
+            elif original_power[next_beat]>=original_power[k]+.08:
                 continue
         h,pad=ready[0]
         label="LR"[h]+":"
@@ -451,6 +519,9 @@ def arrange(slot, bpm, first, duration, attacks, energy_db, level, no_slides, re
         wants_slide=(not no_slides and slot>=4 and long_ok and room>length*step+.28
                      and (cadence or strong or slot==7) and sustained(k,length)
                      and (style!="rhythm" or cadence and long_gap>2.4))
+        occupied_until=k+length+math.ceil(.265/step-1e-8)
+        if wants_slide and not leaves_accent_hand(k,k+length,.265,h):
+            wants_slide=False
         consider_hold=(long_ok and (airy or not future or slot==3 or local%16 in (4,12) or
                                     (ph["bright"]<.5 and not strong)))
         hold_length=release(k,airy,h) if consider_hold else 0
@@ -472,7 +543,8 @@ def arrange(slot, bpm, first, duration, attacks, energy_db, level, no_slides, re
                 solo=(room>length*step+guard and resume<=max_hit and sustained(k,length)
                       and not any(strength[j]>.86 or j in anchors for j in range(k+1,resume)))
                 wants_slide=solo
-        if echo_pad is not None and k not in anchors:
+        quiet_change=k in melody and original_power[k]<.40
+        if quiet_change or (echo_pad is not None and k not in anchors):
             wants_slide=wants_hold=False
         if tone=="high" and not down and style!="flow" and slot>=4:
             wants_slide=wants_hold=False
@@ -501,7 +573,9 @@ def arrange(slot, bpm, first, duration, attacks, energy_db, level, no_slides, re
             # A sustained pair of strong arrivals can open both hands. Keep
             # two arcs on opposite outer rims and leave the exit free.
             if (slot>=5 and len(ready)==2 and local in ((0,16) if slot==6 else (0,)) and power>.72 and
-                    (ph["rise"]>.18 or ph["echo"] is not None) and t-last_pair>1.1):
+                    (ph["rise"]>.18 or ph["echo"] is not None) and t-last_pair>1.1 and
+                    not any(q in picked and original_power[q]>=.80
+                            for q in range(k+1,min(count,occupied_until)))):
                 other,pad2=ready[1]
                 target=pad2+(2 if pad2<=lane(other)+1 else -2)
                 token+="/"+"LR"[other]+":"+str(pad2)+"^"+str(target)+f"[16:{travel}]"
@@ -524,7 +598,7 @@ def arrange(slot, bpm, first, duration, attacks, energy_db, level, no_slides, re
             recent_holds.append((k,length))
             delay=.235
             last_long=t
-        elif (slot>=3 and len(ready)==2 and not carry and drive>=.30 and (not light or k in anchors) and
+        elif (not quiet_change and not nearby_accents and slot>=3 and len(ready)==2 and not carry and drive>=.30 and (not light or k in anchors) and
               (k in anchors or (strong and power>near*1.1 and tone!="high") or (cadence and tone!="high" and power>.41 and (grade is None or grade>=13))) and (k in anchors or down or (slot>=5 and k%2==0)) and
               t-last_pair>=(1.7 if slot==3 else .99 if slot==4 else 1.1 if grade and grade<13 else .53)):
             other,pad2=ready[1]
@@ -534,9 +608,10 @@ def arrange(slot, bpm, first, duration, attacks, energy_db, level, no_slides, re
             token+="/"+"LR"[other]+":"+str(pad2)
             put(other,pad2,k)
             last_pair=t
-        elif (k!=max_hit and slot>=3 and not carry and (upcoming is None or (upcoming-k)*step>.27) and t-last_touch>(.85 if slot!=7 else .48)
+        elif (not quiet_change and k!=max_hit and slot>=3 and not carry and (upcoming is None or (upcoming-k)*step>.27) and t-last_touch>(.85 if slot!=7 else .48)
               and t-hands[h]["last"]>=.25 and (airy or (ph["bright"]>.55 and k%4!=0) or (tone=="high" and not down) or slot==7)
-              and (not energetic or power<.72) and tone!="low" and (slot>=4 or k%4==0)):
+              and (not energetic or power<.72) and tone!="low" and (slot>=4 or k%4==0)
+              and leaves_accent_hand(k,k,.255,h)):
             token=label+"B"+str(pad)
             delay=.255
             last_touch=t
@@ -552,7 +627,7 @@ def arrange(slot, bpm, first, duration, attacks, energy_db, level, no_slides, re
         raise ValueError(NAMES[slot]+" 没有足够的对齐起音，请核对拍速和拍点。")
     cells.extend([""]*(4+math.ceil(rest/step)))
     body="("+str(bpm)+"){16}\n"+"\n".join(",".join(cells[i:i+16])+"," for i in range(0,len(cells),16))+"\nE"
-    return body,phrases
+    return body,phrases,melody,breaths
 
 
 def section_evidence(events, start, end):
@@ -733,7 +808,7 @@ def keep_excerpt(body, first, step, preview, slot, limit):
         ",".join(cells[i:i+16])+"," for i in range(0,len(cells),16))+"\nE", len(removed)
 
 
-def generate(data):
+def generate(data, *, compare_guard=True):
     duration = scalar(data.get("duration"),5,900)
     bpm = round(scalar(data.get("bpm"),30,360),4)
     anchor = scalar(data.get("anchor"),0,duration)
@@ -770,6 +845,16 @@ def generate(data):
             or not 0<=row[0]<=90000 or any(type(v) is not int or not -60<=v<=72 for v in row[1:])
             for row in bands)):
         raise ValueError("无效的分频起音数据。")
+    pitch=data.get("pitch_frames",[])
+    if (not isinstance(pitch,list) or len(pitch)>45000 or
+        any(not isinstance(row,list) or len(row)!=2 or type(row[0]) is not int
+            or not 0<=row[0]<=90000 or type(row[1]) is not int or not 45<=row[1]<=86
+            for row in pitch) or any(a[0]>=b[0] for a,b in zip(pitch,pitch[1:]))):
+        raise ValueError("无效的持续音高数据。")
+    changes=melodic_changes(pitch)
+    easy_reach=data.get("easy_reach",False)
+    if type(easy_reach) is not bool:
+        raise ValueError("复盘应用选项无效。")
     style=data.get("style","balanced")
     if style not in ("balanced","flow","rhythm"):
         raise ValueError("请选择可用的手感。")
@@ -783,7 +868,7 @@ def generate(data):
     if data.get("extend",False):
         if data["extend"] is not True or trial=="full":
             raise ValueError("请先选择要保留的试写段。")
-        preview=generate(dict(data,extend=False))
+        preview=generate(dict(data,extend=False),compare_guard=False)
         if data.get("expected",preview["text"])!=preview["text"]:
             raise ValueError("试写内容或设置已变化，未覆盖原稿。请先重新核对试写段。")
         trial="full"
@@ -812,8 +897,8 @@ def generate(data):
         if level and not re.fullmatch(r"(?:[1-9]|1[0-5])\+?",level):
             raise ValueError("等级需为 1 至 15 或带 + 的整数。")
         prefix = f"&lv_{slot}={level}\n&inote_{slot}=\n"
-        body,phrases=arrange(slot,bpm,first,stop,[(t,p) for t,p in attacks if t<stop],
-                             energy_db,level,no_slides,rest,brightness,style,breaks,bands)
+        body,phrases,melody,breaths=arrange(slot,bpm,first,stop,[(t,p) for t,p in attacks if t<stop],
+                             energy_db,level,no_slides,rest,brightness,style,breaks,bands,changes,easy_reach)
         if preview:
             body,removed=keep_excerpt(body,first,15/bpm,preview,slot,stop)
         draft = header+prefix+body+"\n"
@@ -837,10 +922,49 @@ def generate(data):
         describe_figures(profile,report["events"],phrases,first,15/bpm,
                          preview["trial"] if preview else None,
                          (x for x in prior if x["kind"]!="hold_answer"))
+        events=report["events"]
+        hits={e["cell"]-1 for e in events if e["kind"]!="slide"}
+        covered=sorted(hits & melody.keys())
+        if covered:
+            profile["melodic_changes"]=[
+                dict(time=round(first+k*15/bpm,5), direction=melody[k]) for k in covered]
+        for a,b in sorted(breaths,key=lambda pair: -(pair[1]-pair[0])):
+            span=section_evidence(events,a,b)
+            if span["inputs"]==0 and span["free_s"]==round(b-a,3):
+                profile["phrase_breath"]=dict(start=a,end=b)
+                break
         describe_sections(profile,report["events"],phrases,first,15/bpm)
         reports.append(dict(slot=slot,counts=dict(stats),flags=len(report["flags"]),experience=profile,
                             last=round(report["last_action"],3)))
         drafts[str(slot)] = draft
         parts.append(plain[len(header):].rstrip()+"\n")
-    return dict(text=header+"\n".join(parts), reports=reports, drafts=drafts,trial=trial_info,
+    output=dict(text=header+"\n".join(parts), reports=reports, drafts=drafts,trial=trial_info,
                 kept=preview["trial"] if preview else None)
+    # Recreate the same unguarded trial before extending it. This compares
+    # the actual releases and notes on both sides of the preserved interval.
+    if easy_reach and compare_guard:
+        reference=dict(data,easy_reach=False)
+        reference.pop("expected",None)
+        try:
+            baseline=generate(reference,compare_guard=False)
+        except ValueError:
+            for row in reports:
+                row["experience"]["reach_review"]=dict(count=None,times=[])
+            return output
+        marker=f"\n({bpm}){{16}}\n"
+        for row in reports:
+            slot=str(row["slot"])
+            left=baseline["drafts"][slot].rsplit(marker,1)[1].replace("\n","").split(",")
+            right=drafts[slot].rsplit(marker,1)[1].replace("\n","").split(",")
+            times=[round(first+k*15/bpm,5) for k,(a,b) in
+                   enumerate(zip_longest(left,right,fillvalue="")) if a!=b and a!="E" and b!="E"]
+            samples=[]
+            for at in times:
+                if not samples or at-samples[-1]>=6:
+                    samples.append(at)
+                    if len(samples)==3:
+                        break
+            row["experience"]["reach_review"]=dict(count=len(times),times=times[:12],samples=samples)
+            if times:
+                output.setdefault("baselines",{})[slot]=baseline["drafts"][slot]
+    return output

@@ -53,10 +53,10 @@ def build(output,cache):
     page = page.replace('src="/bear.svg"', 'src="data:image/svg+xml;base64,'+encode((ROOT/"studio/bear.svg").read_bytes())+'"')
     page = page.replace('<link rel="stylesheet" href="/ui.css">','<style>'+read("studio/ui.css")+'</style>')
     page = page.replace('<meta charset="utf-8">','''<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; media-src blob:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">''')
-    page = page.replace('<script src="/signal.js"></script><script src="/app.js"></script>',
+    page = page.replace('<script src="/signal.js"></script><script src="/audition.js"></script><script src="/app.js"></script>',
         '<details><summary>开源软件许可与源码地址</summary><pre style="white-space:pre-wrap">'+html.escape("\n\n".join(notices))+
         '</pre></details><script type="text/plain" id="worker-code">'+worker.replace("</script","<\\/script")+
-        '</script><script>'+read("studio/portable.js")+"\n"+read("studio/signal.js")+"\n"+read("studio/app.js")+'</script>')
+        '</script><script>'+read("studio/portable.js")+"\n"+read("studio/signal.js")+"\n"+read("studio/audition.js")+"\n"+read("studio/app.js")+'</script>')
     if 'id="worker-code"' not in page:
         raise ValueError("Missing offline worker")
     output.write_bytes(page.encode("utf8"))

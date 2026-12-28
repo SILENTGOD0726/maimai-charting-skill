@@ -15,7 +15,7 @@ def contrast(values):
     return [clamp(.5+(x-(a+b)/2)/span) for x in values]
 
 
-def link_returns(phrases, signatures):
+def link_returns(phrases, signatures, contours=()):
     """Prefer contiguous matches at the same lag over independent best bars."""
     pairs={}
     candidates=[]
@@ -28,6 +28,13 @@ def link_returns(phrases, signatures):
             score=sum(x*y for x,y in zip(v,signatures[j]))
             if score<=.64:
                 continue
+            if contours:
+                common = contours[i].keys() & contours[j].keys()
+                opposite = sum(contours[i][k] != contours[j][k] for k in common)
+                # Shared accompaniment alone should not turn two clearly
+                # opposing contours into a repeated chart motif.
+                if len(common) >= 4 and opposite >= .75 * len(common):
+                    continue
             pairs[i,j]=score
             size=1
             while size<min(4,i-j) and (i-size,j-size) in pairs:
@@ -46,7 +53,66 @@ def link_returns(phrases, signatures):
             p["motif"]=phrases[p["echo"]]["motif"]
 
 
-def listen(attacks, db, brightness, first, step, n, band_attacks=()):
+def melodic_changes(frames):
+    """Return changes within stable lines. Drop isolated and octave-jumping peaks."""
+    notes = []
+    start = end = pitch = None
+    for at, note in frames:
+        if note != pitch or at - end > 4:
+            if start is not None and end - start >= 8:
+                notes.append((start, end, pitch))
+            start, pitch = at, note
+        end = at
+    if start is not None and end - start >= 8:
+        notes.append((start, end, pitch))
+
+    def changes(line):
+        if len({note for _, _, note in line}) < 3:
+            return []
+        return [((at+prev[1])//2, 1 if note > prev[2] else -1)
+                for prev, (at, _, note) in zip(line, line[1:])]
+
+    result, line = [], []
+    for at, end, note in notes:
+        if line and (at - line[-1][1] > 12 or not 1 <= abs(note-line[-1][2]) <= 8):
+            result.extend(changes(line))
+            line = []
+        line.append((at, end, note))
+    return result + changes(line)
+
+
+def phrase_breaths(db, strength, first, step, duration):
+    """Find sustained drop-offs with space before the next clear input."""
+    if not db:
+        return []
+    found = []
+    for i in range(max(32, math.ceil(first*100)), min(len(db)-42, math.floor(duration*100)-42), 2):
+        if found and i/100 - found[-1][1] < 4:
+            continue
+        before = median(db[i-29:i-5])
+        after = median(db[i+4:i+33])
+        if before < -38 or after > min(before - 11, -40):
+            continue
+        if sum(v <= before-8 for v in db[i+4:i+34]) < 27:
+            continue
+        # The quiet interval starts after the measured drop, ending before a
+        # new onset or a return of energy. Retain audible weak pickups.
+        start = i + 4
+        while start < i + 12 and db[start] > before - 8:
+            start += 1
+        end = next((j for j in range(start+1, min(i+88, len(db)))
+                    if db[j] > min(-36, before - 6)), min(i+88,len(db)))
+        keys = range(max(0, math.ceil((start/100-first)/step)),
+                     min(len(strength), math.ceil((end/100-first)/step)))
+        strong = next((k for k in keys if strength[k] >= .42), None)
+        if strong is not None:
+            end = min(end, round((first+strong*step)*100))
+        if end-start >= 30:
+            found.append((start/100, min(end/100, duration)))
+    return found
+
+
+def listen(attacks, db, brightness, first, step, n, band_attacks=(), changes=()):
     # Keep the nearest transient. Do not synthesize hits in a silent grid cell.
     power = [0.] * n
     frames = [None] * n
@@ -123,7 +189,14 @@ def listen(attacks, db, brightness, first, step, n, band_attacks=()):
         phrase["voices"]=voices[a:b]
         phrases.append(phrase)
         by_cell.extend([phrase]*(b-a))
-    link_returns(phrases,signatures)
+    contours=[{} for _ in phrases]
+    for frame,direction in changes:
+        k=round((frame/100-first)/step)
+        if 0<=k<n and abs(frame/100-(first+k*step))<=min(.036,.34*step):
+            a=by_cell[k]["a"]
+            index=(k-phase)//32+bool(phase)
+            contours[index][k-a]=direction
+    link_returns(phrases,signatures,contours)
     return power,volume,colour,by_cell,phrases
 
 

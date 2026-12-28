@@ -6,9 +6,9 @@
 
 [**音频写谱**](#音频写谱)　·　[**自制谱检查**](#自制谱检查)　·　[**自我学习与迭代**](#自我学习与迭代)
 
-[**下载离线写谱室**](https://github.com/SILENTGOD0726/maimai-charting-skill/releases/download/v2.7.0/maimai-studio-offline-v2.7.0.zip)　·　[**下载 AI 技能包**](https://github.com/SILENTGOD0726/maimai-charting-skill/releases/download/v2.7.0/maimai-charting-v2.7.0.zip)
+[**下载离线写谱室**](https://github.com/SILENTGOD0726/maimai-charting-skill/releases/download/v2.7.0%2Bstudio.1/maimai-studio-offline-v2.7.0-studio.1.zip)　·　[**下载 AI 技能包**](https://github.com/SILENTGOD0726/maimai-charting-skill/releases/download/v2.7.0%2Bstudio.1/maimai-charting-v2.7.0-studio.1.zip)
 
-[写谱室使用说明](references/studio.md)　·　[安装 AI 技能](#安装)　·　[试跑样谱](#两分钟试跑)　·　[v2.7.0 更新日志](#版本更新日志)
+[写谱室使用说明](references/studio.md)　·　[安装 AI 技能](#安装)　·　[试跑样谱](#两分钟试跑)　·　[体验更新与历次日志](#版本更新日志)
 
 </div>
 
@@ -26,7 +26,9 @@
 
 **最想知道这段到底顺不顺？** 打开「回听关键句」，先听第一遍，再听返场。看左手滑星时右手在打什么，转完一圈后有没有时间接双押。卡手的地方可以放慢到 0.75 倍，逐个查看起滑、落星和下一颗音。
 
-**想改一小段，又怕丢掉前一版？** 同一首歌可以保留最近两次生成结果。选好想改的版本，在查谱区点音符或框选一段，按「循环选段」听清楚长押在哪松、星星在哪收。改完重新检查再另存。切歌或关页前记得下载。
+**这个滑尾接不接得住，放到同一拍看。** 生成两份同难度的谱，点「同段对照 A/B」。切换两版时歌曲留在同一处，八键圆盘会标出左右手的落点。应用经复测的回位经验后，还能直接从改动的位置对照。保存项目后，下次打开能带回两份谱和刚才暂停的秒数。
+
+**80 还是 160 BPM？先听再决定。** 生成后点「先确认拍点」，让两组提示音在同一小段响起。选好可以填回拍点，试错也可以一键撤销。
 
 [写谱室使用与构建](references/studio.md) · [用一段样谱体验手顺检查](#两分钟试跑)
 
@@ -148,7 +150,7 @@ git clone https://github.com/SILENTGOD0726/maimai-charting-skill.git .agents/ski
 
 ### 下载 ZIP
 
-1. 下载 [AI 技能包](https://github.com/SILENTGOD0726/maimai-charting-skill/releases/download/v2.7.0/maimai-charting-v2.7.0.zip) 并解压。
+1. 下载 [AI 技能包](https://github.com/SILENTGOD0726/maimai-charting-skill/releases/download/v2.7.0%2Bstudio.1/maimai-charting-v2.7.0-studio.1.zip) 并解压。
 2. 找到里面的 `maimai-charting` 文件夹。如果从 Code → Download ZIP 下载源码，请将解压后的项目目录改为这个名字。
 3. 把整个目录放入你的 AI 工具所支持的技能目录。
 4. 确认 SKILL.md 直接位于 maimai-charting 文件夹内，同时保留 references、assets、scripts、studio 和 tests。
@@ -218,6 +220,34 @@ python scripts/chart_review.py maidata.txt --difficulty 5 --audio track.flac --w
 按版本从新到旧排列。点击版本名可展开或收起详情，也可[连续阅读全部记录](CHANGELOG.md)。
 
 <details open>
+<summary><strong>v2.7.0+studio.1 · 同段 A/B 与对照续做 · 2026-12-28</strong></summary>
+
+### 同段对照，关掉再开也能接着改
+
+- 回位经验的改动可以直接打开同段 A/B，基准与修改稿使用同样的音频和设置。每张谱选出至多三处代表改动。
+- 保存项目时带上固定稿、A/B 两版、对照起点和暂停位置。恢复后可继续看，旧项目仍可打开。
+- 采用候选拍点后可以撤销，也可直接恢复自动拍点。撤销回到原设置时能重新展开原初稿。
+- 生成后先确认拍点或查看代表句。半速、倍速候选用同一段音频配提示音试听，选好即可填回 BPM 和拍点。
+- 手顺预览显示八键圆盘。最近两份同难度谱可同段 A/B 切换，也可在查谱固定一份手标稿再打开另一份。
+- 生成结果列出已落实的硬约束和仍需 AI 或人工完成的创意。明确选用已复测的回位经验后，显示实际改变的格数和回听位置。
+- 保存歌曲项目后，已打包的编辑稿、复盘和未提交的表单都计为已保存。继续修改时会恢复退出提醒。
+
+### 听清换音和收句，给相邻重拍留手
+
+- 分手前先给相邻重拍留可用的手。双押会视下一拍收为单点，长押和滑星把收尾后的回位也算进去。短扫遇到关键错拍时让空手应答，接不住时用交替保留节奏骨架。
+- 取音加入连续音高变化候选。均衡和流动模式优先保留已选重音，再为有证据的换音安排单点。返场比较会核对可观察到的轮廓方向。
+- 明显回落段减少轻填音，长押和滑动在留白前收完。短扫可根据上一动作落点选择入口，滑尾后需要立即接两个重音时，优先腾出一只手。
+- 「旋律、留白与试打」可回听换音、收句和快回位，显示手、键位和可用间隔。用于原速复打，实际打感由玩家反馈确认。
+
+### 验证范围
+
+- 155 项自动测试通过。启用回位经验后，420 份谱面几何检查与 10 张 MASTER 模拟均无报告。
+- Windows Chrome 走通了离线导入、拍点试听和撤销、改动前后的同段 A/B、项目恢复与导出。旧项目可继续打开。
+- 曲风、旋律取舍、官方定级和真人手感仍需回听及上机确认。
+
+</details>
+
+<details>
 <summary><strong>v2.7.0 · 听着歌看手顺，按乐句改谱 · 2026-12-28</strong></summary>
 
 ### 让一首歌里的不同乐句，打起来也有区别

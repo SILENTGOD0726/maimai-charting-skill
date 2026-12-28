@@ -187,3 +187,34 @@ details{margin-top:12px}
   #music .hero>div:first-child{width:100%}
 }
 @media(max-width:580px){.passage-row{display:grid;gap:4px;justify-items:start}}
+
+
+.compare-card{border:1px solid #ccdfe8;background:#f3f8fb;border-radius:12px;padding:12px;margin:12px 0}
+.compare-card h3{margin:0 0 7px;color:#14375b}
+.compare-card p{margin:7px 0;overflow-wrap:anywhere}
+.compare-card .row{justify-content:flex-start}
+.compare-card select{margin:0;min-width:0;max-width:100%}
+.compare-card .compare-card{background:white;margin-bottom:0}
+#reachChoices{margin-top:12px}
+#reachChoices label{display:grid;gap:5px;font-size:13px;color:#14375b;font-weight:600}
+#reachChoices select{max-width:100%;width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.hand-preview .row{justify-content:flex-start}
+.hand-preview .row label{display:flex;align-items:center;gap:4px;font-size:13px}
+.hand-preview .row input{width:90px;color:#142d50;background:#fff;border:1px solid #a4bfd5;border-radius:6px;padding:5px}
+.hand-preview button[aria-pressed=true]{color:#122c54;background:#91ebde}
+.hand-diagram{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);align-items:center;gap:12px}
+.hand-diagram .tracks>div{min-width:0}
+.hand-diagram .tracks small{overflow-wrap:anywhere}
+.ring-preview{aspect-ratio:1;position:relative;border-radius:50%;width:100%;max-width:190px;background:#1a3a60;border:1px solid #647d9a}
+.ring-preview::before{content:"";position:absolute;inset:17%;border:1px solid #49688d;border-radius:50%}
+.ring-key{position:absolute;translate:-50% -50%;width:15%;aspect-ratio:1;
+  display:grid;place-items:center;border-radius:50%;background:#315780;color:#e8f3ff;
+  font-size:clamp(9px,1.2vw,14px);font-weight:700;border:1px solid #7396b6}
+.ring-key.left{color:#0d314a;background:#8af3e7;border-color:#e6fffb}
+.ring-key.right{color:#30220c;background:#ffe391;border-color:#fffae9}
+.ring-key.left.right{background:linear-gradient(110deg,#8af3e7 50%,#ffe391 50%)}
+.ring-key.tail{outline:2px dashed #f6fbff;outline-offset:1px}
+@media(max-width:560px){
+  .hand-diagram{grid-template-columns:1fr;gap:4px}
+  .ring-preview{width:min(58%,155px);margin:auto}
+}

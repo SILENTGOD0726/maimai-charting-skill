@@ -28,7 +28,8 @@
 <p id="quickNote" class="muted">只选歌也能开始。想自己定难度，请用「本地生成并检查初稿」。</p>
 <div class="project-tools"><div class="row"><strong>歌曲项目</strong><div><button id="saveProject" disabled>保存项目</button> <button id="loadProject" disabled>恢复项目</button></div></div>
 <input type="file" id="projectFile" accept=".json" hidden>
-<small id="projectStatus" aria-live="polite">保存设置、初稿、编辑内容和复盘。恢复时先选原音频。</small></div>
+<small id="projectStatus" aria-live="polite">保存设置、初稿、编辑内容和复盘。恢复时先选原音频。</small>
+<button id="resumeComparison" class="secondary" hidden>继续上次 A/B</button></div>
 <button id="demo" class="link">没有歌曲？试试内置样谱 →</button>
 </article>
 <article><div class="row"><h2>选难度，可多选</h2><button id="five" class="link">常规五谱</button></div>
@@ -40,10 +41,14 @@
 <div id="levels" hidden></div>
 <div class="formrow"><label>BPM<input type="number" id="tempo" placeholder="自动估计" min="30" max="360" step="any"></label>
 <label>一个正拍拍点（秒）<input type="number" id="anchor" placeholder="自动估计" min="0" step="any"></label></div>
+<div class="row" id="tempoActions" hidden><button id="undoTempo" hidden>撤销采用拍点</button>
+<button id="autoTempo" class="link">恢复自动拍点</button></div>
 <div class="formrow"><label>想打什么手感<select id="style"><option value="balanced">均衡 · 收放和重音</option><option value="rhythm">敲击 · 少滑星</option><option value="flow">流动 · 多留延音</option></select></label>
 <label>双手休息区间（秒）<input id="rests" type="text" placeholder="如 32–34, 68–69" maxlength="420"></label></div>
 <div class="row"><label class="check"><input type="checkbox" id="noSlides"> 不写滑星</label>
 <label>原曲结尾留白 <input id="endRest" type="number" min="0" step="0.1" value="0" style="width:65px"> 秒</label></div>
+<div id="reachChoices" hidden><label class="formrow">应用已复测经验<select id="reachLesson" aria-label="应用已复测经验"></select></label>
+<small>选择后给同手大跨键留更多时间。可在生成结果试听受到影响的拍点。</small></div>
 <button id="compose" class="primary" disabled>本地生成并检查初稿</button>
 <p class="muted">跟着重音、明暗和疏密变化排动作。先回听再定拍，变速曲需分段校准。等级是创作目标，成谱请试玩。</p>
 <details id="ideas"><summary>有自己的想法？填写创意或应用要求</summary>
@@ -52,6 +57,7 @@
 <div class="row"><button id="applyIdea" class="primary" disabled>应用到本地设置</button><button id="makeBrief" class="secondary">整理给 AI</button></div>
 <p class="muted">这里只应用确认过的明确要求。声部、情绪和动作设计请直接交给装有技能的 AI，网页不会调用 AI。</p></details>
 </article></div>
+<div id="resumeComparisonPanel"></div>
 <article id="generated" hidden></article>
 <article id="history" hidden><h2>上一份初稿</h2><div id="recent"></div><small>保留最近两次生成结果。切歌或关闭前请保存项目，编辑稿会一起保存。</small></article><article id="plan" hidden></article>
 <article id="briefBox" hidden><h2>给 AI 的写谱要求</h2><textarea id="prompt" rows="8" maxlength="100000"></textarea><div class="row"><button id="copy" class="primary">复制要求</button><button id="saveBrief">保存为 TXT</button></div></article>
@@ -70,7 +76,7 @@
 <article id="results" aria-live="polite"><h2>检查结果</h2><div class="empty"><img src="/bear.svg" alt=""><h3>从一段现成的谱试起</h3><p>试试“故障示例”，看看同一只手来不及回位时怎么改。</p></div></article></div>
 </section>
 <section id="notes" hidden>
-<div class="title"><div class="eyebrow">03　/　试玩复盘</div><h1>把这次发现，留给下一张谱。</h1><p>保存复盘文件，下次导入后再查谱。仅复测过的记录参与匹配。</p></div>
+<div class="title"><div class="eyebrow">03　/　试玩复盘</div><h1>把这次发现，留给下一张谱。</h1><p>保存复盘文件，下次导入后再查谱。仅复测过的记录参与匹配。回位类经验还可在起稿前主动选用。</p></div>
 <div class="cols">
 <article><h2 id="noteHeading">写一条经验</h2>
 <label>遇到哪类配置时提醒我<select id="trigger"></select></label>
@@ -82,4 +88,4 @@
 <div id="records"></div><div class="row"><button id="saveLessons" disabled>导出 JSON</button><button id="goReview" class="link">带着经验查谱 →</button></div></article>
 </div></section>
 <footer>maimai-charting　 /　非官方写谱工具　 ·　仅本机处理　 ·　检查结果需结合实际试玩</footer>
-</main><script src="/signal.js"></script><script src="/app.js"></script></body></html>
+</main><script src="/signal.js"></script><script src="/audition.js"></script><script src="/app.js"></script></body></html>

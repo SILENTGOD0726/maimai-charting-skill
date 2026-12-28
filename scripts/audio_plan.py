@@ -142,6 +142,10 @@ def analyze(samples, bpm=None, anchor=None):
         result["warnings"].append("insufficient_onsets")
         return result
     candidates = tempi(x)
+    for candidate in candidates:
+        origin,_=phase(x,candidate["bpm"])
+        if origin is not None:
+            candidate["anchor_s"]=round(origin,6)
     result["tempo_candidates"] = candidates
     if not candidates and bpm is None:
         result["warnings"].append("weak_periodicity")

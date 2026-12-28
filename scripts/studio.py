@@ -17,6 +17,7 @@ from local_chart import generate
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 160 * 1024 * 1024
 STATIC = {"/signal.js": ("studio/signal.js", "text/javascript"),
+          "/audition.js": ("studio/audition.js", "text/javascript"),
           "/": ("studio/index.html", "text/html"), "/app.js": ("studio/app.js", "text/javascript"),
           "/ui.css": ("studio/ui.css", "text/css"), "/bear.svg": ("studio/bear.svg", "image/svg+xml")}
 

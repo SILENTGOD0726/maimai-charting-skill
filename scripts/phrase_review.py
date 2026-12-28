@@ -43,6 +43,39 @@ def hand_cycles(events):
     return sorted(found,key=lambda row:row["time"])
 
 
+def rehearsal_points(events, moves):
+    """Pick short same-hand sequences whose exits deserve an original-speed test."""
+    last = {}
+    sustained = {(e["hand"], e["cell"]) for e in events
+                 if e.get("hand") and e["kind"] in ("slide", "hold")}
+    ranked = []
+    for move in moves:
+        hand = move["hand"]
+        prev = last.get(hand)
+        last[hand] = move
+        gap, distance = move["gap_s"], move["chord_R"]
+        if distance is None or gap <= 0:
+            continue
+        if distance >= 1.4 and gap <= .32 and (hand, move["cells"][0]) in sustained:
+            ranked.append((distance/gap, "release_reach", move, None))
+        if (prev and prev["chord_R"] is not None and min(distance,prev["chord_R"]) >= 1.4
+                and move["time"]-prev["time"] <= .32 and 0 < prev["gap_s"] <= .32
+                and prev["pads"] == move["pads"][::-1]):
+            ranked.append(((distance+prev["chord_R"])/(gap+prev["gap_s"]), "wide_return", move, prev))
+
+    found = []
+    for _, kind, move, prev in sorted(ranked, key=lambda row: -row[0]):
+        at = move["time"]
+        if any(r["code"] == kind or abs(r["time"]-at) < 1 for r in found):
+            continue
+        first = prev or move
+        start = first["time"]-first["gap_s"]
+        found.append(dict(code=kind, hand=move["hand"], time=round(at,5),
+                          start=round(start,5), gap_ms=round(move["gap_s"]*1000),
+                          pads=(prev["pads"][:-1] if prev else [])+move["pads"]))
+    return found
+
+
 def experience(events, first, end):
     hits = [p for p in events if p["kind"]!="slide"]
     groups = [list(g) for _,g in groupby(hits,key=lambda e:e["start"])]

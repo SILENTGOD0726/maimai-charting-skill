@@ -12,7 +12,7 @@ from fractions import Fraction as F
 from pathlib import Path
 
 from quick_lint import FIELD, lint, sections
-from phrase_review import experience
+from phrase_review import experience, rehearsal_points
 from music_review import add_window_details, compare_phrases, cue_map
 
 TOUCH = r"(?:[ABDE][1-8]|C[12]?)"
@@ -446,6 +446,8 @@ def run(text, draft=False, repeat_ms=200, geometry=None, difficulty=None, window
     if cues is not None:
         report["cues"] = cue_map(events, cues, float(first), end)
     report["experience"] = experience(events,float(first),end)
+    if draft:
+        report["experience"]["rehearsal"]=rehearsal_points(events,moves)
     return report, output
 
 

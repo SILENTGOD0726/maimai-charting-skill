@@ -1,4 +1,62 @@
 "use strict";
+// Same centered 128 ms spectrum and 20 ms hop as pitch_evidence.py.
+function measurePitch(a,b){
+  const size=2048, half=size/2, hop=320, rate=16000;
+  const real=new Float64Array(size), imag=new Float64Array(size);
+  const reversed=new Uint16Array(size), window=new Float64Array(size);
+  const cos=new Float64Array(half), sin=new Float64Array(half);
+  for(let i=0;i<size;i++){
+    reversed[i]=(reversed[i>>1]>>1)|((i&1)*half);
+    window[i]=.5-.5*Math.cos(2*Math.PI*i/(size-1));
+    if(i<half){
+      cos[i]=Math.cos(-2*Math.PI*i/size);
+      sin[i]=Math.sin(-2*Math.PI*i/size);
+    }
+  }
+  const start=Math.ceil(195*size/rate), stop=Math.floor(980*size/rate);
+  const frames=[];
+  for(let center=0;center<a.length;center+=hop){
+    let energy=0;
+    for(let i=0;i<size;i++){
+      const j=center+i-half;
+      const x=j<0||j>=a.length?0:window[i]*(a[j]+b[j])*.5;
+      real[reversed[i]]=x;
+      energy+=x*x;
+    }
+    if(energy<.000014)continue;
+    imag.fill(0);
+    for(let width=2;width<=size;width*=2){
+      const middle=width/2, stride=size/width;
+      for(let i=0;i<size;i+=width){
+        for(let j=0;j<middle;j++){
+          const left=i+j, right=left+middle, k=j*stride;
+          const x=real[right]*cos[k]-imag[right]*sin[k];
+          const y=imag[right]*cos[k]+real[right]*sin[k];
+          real[right]=real[left]-x;
+          imag[right]=imag[left]-y;
+          real[left]+=x;
+          imag[left]+=y;
+        }
+      }
+    }
+    let sum=0, bandSum=0, peak=start;
+    for(let k=0;k<=half;k++){
+      real[k]=real[k]**2+imag[k]**2;
+      sum+=real[k];
+      if(k>=2)bandSum+=real[k];
+      if(start<=k&&k<=stop&&real[k]>real[peak])peak=k;
+    }
+    if(sum<.015||real[peak]<=Math.max(real[peak-1],real[peak+1]))continue;
+    if(real[peak-1]+real[peak]+real[peak+1]<.09*bandSum)continue;
+    let rival=0;
+    for(let k=start;k<=stop;k++)if(Math.abs(k-peak)>2)rival=Math.max(rival,real[k]);
+    if(rival>.76*real[peak])continue;
+    const l=Math.log(real[peak-1]+1e-12), m=Math.log(real[peak]+1e-12), r=Math.log(real[peak+1]+1e-12);
+    const hz=(peak+.5*(l-r)/(l-2*m+r))*rate/size;
+    frames.push([center/hop*2,Math.round(69+12*Math.log2(hz/440))]);
+  }
+  return frames;
+}
 // Offline Web Audio path. Match peaks from 10 ms energy changes in two bands.
 async function measureSong(file){
   const Context=window.OfflineAudioContext||window.webkitOfflineAudioContext;
@@ -43,7 +101,7 @@ async function measureSong(file){
     const post=Math.max(...bands.slice(i,i+3).map(z=>z[j]));
     return Math.max(-60,Math.min(72,post-pre));
   })]);
-  return {duration,energy,attacks,timbre,band_attacks};
+  return {duration,energy,attacks,timbre,band_attacks,pitch_frames:measurePitch(a,b)};
 }
 // Score regular onset alignments. Keep competing half and double time interpretations.
 function estimate(attacks,seconds){
